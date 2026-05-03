@@ -1,0 +1,40 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { AppController } from './app.controller';
+import { DatabaseModule } from './database/database.module';
+import { TenantsModule } from './tenants/tenants.module';
+import { UsersModule } from './users/users.module';
+import { StoresModule } from './stores/stores.module';
+import { CategoriesModule } from './categories/categories.module';
+import { ProductsModule } from './products/products.module';
+import { ProductVariantsModule } from './product-variants/product-variants.module';
+import { CustomersModule } from './customers/customers.module';
+import { OrdersModule } from './orders/orders.module';
+import { OrderItemsModule } from './order-items/order-items.module';
+import { AuthModule } from './auth/auth.module';
+import { UploadModule } from './common/upload/upload.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+    }),
+
+    DatabaseModule,
+    TenantsModule,
+    UsersModule,
+    StoresModule,
+    CategoriesModule,
+    ProductsModule,
+    ProductVariantsModule,
+    CustomersModule,
+    OrdersModule,
+    OrderItemsModule,
+    AuthModule,
+    UploadModule,
+  ],
+
+  controllers: [AppController],
+  providers: [],
+})
+export class AppModule { }

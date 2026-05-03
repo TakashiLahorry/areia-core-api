@@ -1,0 +1,81 @@
+import { Controller, Get, Post, Body, Patch, Param, Delete, HttpStatus } from '@nestjs/common';
+import { OrdersService } from './orders.service';
+import { CreateOrderDto } from './dto/create-order.dto';
+import { UpdateOrderDto } from './dto/update-order.dto';
+import { ManageOrderItemsDto } from './dto/manage-order-items.dto';
+
+@Controller('orders')
+export class OrdersController {
+  constructor(private readonly ordersService: OrdersService) { }
+
+  @Post(':id')
+  async create(@Param('id') id: string, @Body() createOrderDto: CreateOrderDto) {
+    const order = await this.ordersService.create(id, createOrderDto);
+
+    return {
+      status: 'SUCCESS',
+      code: HttpStatus.CREATED,
+      message: 'Order created successfully',
+      data: order,
+    };
+  }
+
+  @Get('all/:id')
+  async findAll(@Param('id') id: string) {
+    const orders = await this.ordersService.findAll(id);
+
+    return {
+      status: 'SUCCESS',
+      code: HttpStatus.OK,
+      message: 'Orders retrieved successfully',
+      data: orders,
+    };
+  }
+
+  @Get(':id')
+  async findOne(@Param('id') id: string) {
+    const order = await this.ordersService.findOne(id);
+
+    return {
+      status: 'SUCCESS',
+      code: HttpStatus.OK,
+      message: 'Order retrieved successfully',
+      data: order,
+    };
+  }
+
+  @Patch(':id')
+  async update(@Param('id') id: string, @Body() updateOrderDto: UpdateOrderDto) {
+    const order = await this.ordersService.update(id, updateOrderDto);
+
+    return {
+      status: 'SUCCESS',
+      code: HttpStatus.OK,
+      message: 'Order updated successfully',
+      data: order,
+    };
+  }
+
+  @Patch(':id/items')
+  async manageItems(@Param('id') id: string, @Body() manageOrderItemsDto: ManageOrderItemsDto) {
+    const order = await this.ordersService.manageItems(id, manageOrderItemsDto);
+
+    return {
+      status: 'SUCCESS',
+      code: HttpStatus.OK,
+      message: 'Order items updated successfully',
+      data: order,
+    };
+  }
+
+  @Delete(':id')
+  async remove(@Param('id') id: string) {
+    await this.ordersService.remove(id);
+
+    return {
+      status: 'SUCCESS',
+      code: HttpStatus.OK,
+      message: 'Order deleted successfully',
+    };
+  }
+}
