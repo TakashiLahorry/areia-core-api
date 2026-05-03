@@ -1,5 +1,6 @@
+import { StoreConfig } from "@/store-configs/entities/store-config.entity";
 import { Tenant } from "@/tenants/entities/tenant.entity";
-import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn } from "typeorm";
 
 @Entity("stores")
 export class Store {
@@ -66,6 +67,9 @@ export class Store {
 
     @Column({ type: "varchar", length: 2, nullable: true })
     state: string;
+
+    @OneToMany(() => StoreConfig, (storeConfig) => storeConfig.store)
+    configs: StoreConfig[];
 
     @Column({ type: "timestamp", default: () => "CURRENT_TIMESTAMP" })
     createdAt: Date;

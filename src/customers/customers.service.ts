@@ -62,6 +62,10 @@ export class CustomersService {
       throw new NotFoundException('Customer not found');
     }
 
+    if (customer.isSystem) {
+      throw new ConflictException('The default system client cannot be updated.');
+    }
+
     if (updateCustomerDto.phoneIsWhatsapp) {
       updateCustomerDto.whatsapp = updateCustomerDto.phone || customer.phone
     }
