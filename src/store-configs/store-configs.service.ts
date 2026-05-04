@@ -47,7 +47,12 @@ export class StoreConfigsService {
   }
 
   async update(id: string, updateStoreConfigDto: UpdateStoreConfigDto) {
-    const storeConfig = await this.storeConfigRepository.findOne({ where: { id } });
+    const store = await this.storeRepository.findOne({ where: { id } });
+    if (!store) {
+      throw new NotFoundException('Store not found');
+    }
+
+    const storeConfig = await this.storeConfigRepository.findOne({ where: { store: { id } } });
     if (!storeConfig) {
       throw new NotFoundException('Store config not found');
     }
