@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, HttpStatus } from '@nestjs/common';
 import { StoreConfigsService } from './store-configs.service';
 import { CreateStoreConfigDto } from './dto/create-store-config.dto';
 import { UpdateStoreConfigDto } from './dto/update-store-config.dto';
@@ -7,28 +7,39 @@ import { UpdateStoreConfigDto } from './dto/update-store-config.dto';
 export class StoreConfigsController {
   constructor(private readonly storeConfigsService: StoreConfigsService) { }
 
-  @Post()
-  create(@Body() createStoreConfigDto: CreateStoreConfigDto) {
-    return this.storeConfigsService.create(createStoreConfigDto);
-  }
+  @Post(':id')
+  async create(@Param('id') id: string, @Body() createStoreConfigDto: CreateStoreConfigDto) {
+    const storeConfig = await this.storeConfigsService.create(id, createStoreConfigDto);
 
-  @Get()
-  findAll() {
-    return this.storeConfigsService.findAll();
+    return {
+      status: 'SUCCESS',
+      code: HttpStatus.CREATED,
+      message: 'Store config created successfully',
+      data: storeConfig,
+    };
   }
 
   @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.storeConfigsService.findOne(+id);
+  async findOne(@Param('id') id: string) {
+    const storeConfig = await this.storeConfigsService.findOne(id);
+
+    return {
+      status: 'SUCCESS',
+      code: HttpStatus.OK,
+      message: 'Store config retrieved successfully',
+      data: storeConfig,
+    };
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateStoreConfigDto: UpdateStoreConfigDto) {
-    return this.storeConfigsService.update(+id, updateStoreConfigDto);
-  }
+  async update(@Param('id') id: string, @Body() updateStoreConfigDto: UpdateStoreConfigDto) {
+    const storeConfig = await this.storeConfigsService.update(id, updateStoreConfigDto);
 
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.storeConfigsService.remove(+id);
+    return {
+      status: 'SUCCESS',
+      code: HttpStatus.OK,
+      message: 'Store config updated successfully',
+      data: storeConfig,
+    };
   }
 }

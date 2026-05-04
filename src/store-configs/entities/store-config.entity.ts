@@ -1,19 +1,16 @@
 import { Store } from "@/stores/entities/store.entity";
-import { Column, Entity, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
+import { ThemePaletteName } from "@/types/enums/theme-palette.enum";
+import type { ThemeColors } from "@/types/interfaces/theme-colors";
+import { Column, Entity, JoinColumn, OneToOne, PrimaryGeneratedColumn } from "typeorm";
 
 @Entity("store_config")
 export class StoreConfig {
     @PrimaryGeneratedColumn("uuid")
     id: string;
 
-    @ManyToOne(() => Store, (store) => store.configs, { cascade: true, onDelete: "CASCADE" })
+    @OneToOne(() => Store, (store) => store.config, { onDelete: "CASCADE" })
+    @JoinColumn({ name: "store_id" })
     store: Store;
-
-    @Column({ type: "boolean", default: false })
-    preferStoreDefaultCustomer: boolean;
-
-    @Column({ type: "boolean", default: true })
-    onlyStoreCustomers: boolean;
 
     @Column({ type: "varchar", length: 255, nullable: true })
     licenseKey: string;
@@ -26,4 +23,16 @@ export class StoreConfig {
 
     @Column({ type: "integer", default: 0 })
     remainingLicenseDays: number;
+
+    @Column({ type: "boolean", default: false })
+    preferStoreDefaultCustomer: boolean;
+
+    @Column({ type: "boolean", default: true })
+    onlyStoreCustomers: boolean;
+
+    @Column({ type: 'enum', enum: ThemePaletteName, default: 'light' })
+    themePalette: ThemePaletteName;
+
+    @Column({ type: 'jsonb', nullable: true })
+    themeColors: ThemeColors;
 }

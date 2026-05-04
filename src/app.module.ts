@@ -14,7 +14,9 @@ import { OrderItemsModule } from './order-items/order-items.module';
 import { AuthModule } from './auth/auth.module';
 import { UploadModule } from './common/upload/upload.module';
 import { StoreConfigsModule } from './store-configs/store-configs.module';
+import { PaymentFormsModule } from './payment-forms/payment-forms.module';
 import { PaymentsModule } from './payments/payments.module';
+import { PaymentInfosModule } from './payment-infos/payment-infos.module';
 
 @Module({
   imports: [
@@ -35,7 +37,9 @@ import { PaymentsModule } from './payments/payments.module';
     AuthModule,
     UploadModule,
     StoreConfigsModule,
+    PaymentFormsModule,
     PaymentsModule,
+    PaymentInfosModule,
   ],
 
   controllers: [AppController],

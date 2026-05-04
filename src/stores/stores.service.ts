@@ -35,11 +35,20 @@ export class StoresService {
   }
 
   async findAll(id: string) {
-    return this.storeRepository.find({ where: { tenant: { id } } });
+    return this.storeRepository.find({ where: { tenant: { id } }, relations: ['tenant', 'config'] });
   }
 
   async findOne(id: string) {
-    const store = await this.storeRepository.findOne({ where: { id } });
+    const store = await this.storeRepository.findOne({ where: { id }, relations: ['tenant', 'config'] });
+    if (!store) {
+      throw new NotFoundException('Store not found');
+    }
+
+    return store;
+  }
+
+  async findBySlug(subdomain: string) {
+    const store = await this.storeRepository.findOne({ where: { subdomain } });
     if (!store) {
       throw new NotFoundException('Store not found');
     }

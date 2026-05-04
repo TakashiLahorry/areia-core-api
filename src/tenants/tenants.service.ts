@@ -9,6 +9,7 @@ import { generateUniqueAccessCode, generateUniqueStoreSlug, onlyNumbers } from '
 import { Repository } from 'typeorm';
 
 import * as bcrypt from "bcrypt";
+import { StoreConfig } from '@/store-configs/entities/store-config.entity';
 
 @Injectable()
 export class TenantsService {
@@ -18,9 +19,6 @@ export class TenantsService {
 
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
-
-    @InjectRepository(Store)
-    private readonly storeRepository: Repository<Store>,
   ) { }
 
   async create(createTenantDto: CreateTenantDto) {
@@ -48,6 +46,7 @@ export class TenantsService {
       const tenantRepository = manager.getRepository(Tenant);
       const storeRepository = manager.getRepository(Store);
       const userRepository = manager.getRepository(User);
+      const storeConfigRepository = manager.getRepository(StoreConfig);
 
       const createTenant = tenantRepository.create({
         ...createTenantDto,
@@ -67,6 +66,12 @@ export class TenantsService {
       });
 
       await storeRepository.save(defaultStore);
+
+      await storeConfigRepository.save(
+        storeConfigRepository.create({
+          store: { id: defaultStore.id },
+        })
+      );
 
       const accessCode = await generateUniqueAccessCode(this.userRepository);
 

@@ -1,0 +1,68 @@
+import { Controller, Get, Post, Body, Patch, Param, Delete, HttpStatus } from '@nestjs/common';
+import { PaymentsService } from './payments.service';
+import { CreatePaymentDto } from './dto/create-payment.dto';
+import { UpdatePaymentDto } from './dto/update-payment.dto';
+
+@Controller('payments')
+export class PaymentsController {
+  constructor(private readonly paymentsService: PaymentsService) { }
+
+  @Post(':id')
+  async create(@Param('id') id: string, @Body() createPaymentDto: CreatePaymentDto) {
+    const payment = await this.paymentsService.create(id, createPaymentDto);
+
+    return {
+      status: 'SUCCESS',
+      code: HttpStatus.CREATED,
+      message: 'Payment created successfully',
+      data: payment,
+    };
+  }
+
+  @Get('all/:id')
+  async findAll(@Param('id') id: string) {
+    const payments = await this.paymentsService.findAll(id);
+
+    return {
+      status: 'SUCCESS',
+      code: HttpStatus.OK,
+      message: 'Payments retrieved successfully',
+      data: payments,
+    };
+  }
+
+  @Get(':id')
+  async findOne(@Param('id') id: string) {
+    const payment = await this.paymentsService.findOne(id);
+
+    return {
+      status: 'SUCCESS',
+      code: HttpStatus.OK,
+      message: 'Payment retrieved successfully',
+      data: payment,
+    };
+  }
+
+  @Patch(':id')
+  async update(@Param('id') id: string, @Body() updatePaymentDto: UpdatePaymentDto) {
+    const payment = await this.paymentsService.update(id, updatePaymentDto);
+
+    return {
+      status: 'SUCCESS',
+      code: HttpStatus.OK,
+      message: 'Payment updated successfully',
+      data: payment,
+    };
+  }
+
+  @Delete(':id')
+  async remove(@Param('id') id: string) {
+    await this.paymentsService.remove(id);
+
+    return {
+      status: 'SUCCESS',
+      code: HttpStatus.OK,
+      message: 'Payment deleted successfully',
+    };
+  }
+}

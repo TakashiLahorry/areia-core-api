@@ -27,12 +27,16 @@ export class ProductVariantsService {
       createProductVariantDto.price = product.price;
     }
 
-
-    if (createProductVariantDto.stock && createProductVariantDto.stock > 0) {
-      if (product.stock && product.stock > 0) {
-        product.stock = product.stock - createProductVariantDto.stock;
-        await this.productRepository.save(product);
+    if (
+      createProductVariantDto.stock !== undefined &&
+      createProductVariantDto.stock > 0
+    ) {
+      if (product.stock < createProductVariantDto.stock) {
+        throw new Error('Estoque insuficiente');
       }
+
+      product.stock -= createProductVariantDto.stock;
+      await this.productRepository.save(product);
     }
 
     const productVariant = this.productVariantRepository.create({
@@ -88,11 +92,24 @@ export class ProductVariantsService {
   }
 
   async remove(id: string) {
-    const variant = await this.productVariantRepository.findOne({ where: { id } });
-    if (!variant) {
-      throw new NotFoundException('Product variant not found');
-    }
+    return this.productRepository.manager.transaction(async (manager) => {
+      const variant = await manager.findOne(ProductVariant, {
+        where: { id },
+        relations: ['product'],
+      });
 
-    return this.productVariantRepository.remove(variant);
+      if (!variant) {
+        throw new NotFoundException('Product variant not found');
+      }
+
+      if (variant.product && variant.stock > 0) {
+        variant.product.stock += variant.stock;
+        await manager.save(variant.product);
+      }
+
+      await manager.remove(variant);
+
+      return { message: 'Variant removed successfully' };
+    });
   }
 }
