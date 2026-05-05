@@ -19,6 +19,18 @@ export class ProductsController {
     };
   }
 
+  @Post("many/:id")
+  async createMany(@Param('id') id: string, @Body() dtos: CreateProductDto[]) {
+    const result = await this.productsService.createMany(id, dtos);
+
+    return {
+      status: "SUCCESS",
+      code: HttpStatus.CREATED,
+      message: "Products processed successfully",
+      data: result,
+    };
+  }
+
   @Get("all/:id")
   async findAll(@Param('id') id: string) {
     const products = await this.productsService.findAll(id);

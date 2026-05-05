@@ -1,9 +1,18 @@
 import { Category } from "@/categories/entities/category.entity";
 import { ProductVariant } from "@/product-variants/entities/product-variant.entity";
 import { Store } from "@/stores/entities/store.entity";
-import { Column, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn } from "typeorm";
+import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn } from "typeorm";
 
 @Entity("products")
+@Index("IDX_products_store_fiscal_fingerprint", ["store", "fiscalFingerprint"])
+@Index("UQ_products_store_ean", ["store", "ean"], {
+    unique: true,
+    where: `"ean" IS NOT NULL`,
+})
+@Index("UQ_products_store_supplier_code", ["store", "supplierTaxId", "supplierProductCode"], {
+    unique: true,
+    where: `"supplier_tax_id" IS NOT NULL AND "supplier_product_code" IS NOT NULL`,
+})
 export class Product {
     @PrimaryGeneratedColumn("uuid")
     id: string;
@@ -20,10 +29,31 @@ export class Product {
     name: string;
 
     @Column({ type: "text", nullable: true })
-    description: string;
+    description: string | null;
 
-    @Column({ type: "varchar", length: 100, nullable: true })
-    barCode: string;
+    @Column({ type: "varchar", length: 100, unique: true, nullable: true })
+    barCode: string | null;
+
+    @Column({ type: "varchar", length: 20, nullable: true })
+    ean: string | null;
+
+    @Column({ name: "supplier_tax_id", type: "varchar", length: 20, nullable: true })
+    supplierTaxId: string | null;
+
+    @Column({ name: "supplier_product_code", type: "varchar", length: 100, nullable: true })
+    supplierProductCode: string | null;
+
+    @Column({ type: "varchar", length: 20, nullable: true })
+    ncm: string | null;
+
+    @Column({ name: "commercial_unit", type: "varchar", length: 10, nullable: true })
+    commercialUnit: string | null;
+
+    @Column({ name: "normalized_name", type: "varchar", length: 200, nullable: true })
+    normalizedName: string | null;
+
+    @Column({ name: "fiscal_fingerprint", type: "varchar", length: 64, nullable: true })
+    fiscalFingerprint: string | null;
 
     @Column({ type: "decimal", precision: 10, scale: 2 })
     price: number;
@@ -38,10 +68,10 @@ export class Product {
     active: boolean;
 
     @Column({ type: "text", nullable: true })
-    imageUrl: string;
+    imageUrl: string | null;
 
     @Column({ type: "text", nullable: true })
-    imagePublicId: string;
+    imagePublicId: string | null;
 
     @Column("simple-array", { nullable: true })
     images: string[];

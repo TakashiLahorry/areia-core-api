@@ -1,6 +1,6 @@
 import { ThemePaletteName } from "@/types/enums/theme-palette.enum";
 import { Type } from "class-transformer";
-import { IsBoolean, IsEnum, IsOptional, IsString, ValidateNested } from "class-validator";
+import { IsBoolean, IsEnum, IsNumber, IsOptional, IsString, ValidateNested } from "class-validator";
 import { ThemeColorsDto } from "./theme-color.dto";
 
 export class CreateStoreConfigDto {
@@ -36,4 +36,12 @@ export class CreateStoreConfigDto {
     @IsOptional()
     @IsString()
     evolutionInstanceStatus?: string;
+
+    @IsOptional()
+    @IsNumber()
+    interest?: number;
+
+    @IsOptional()
+    @IsNumber()
+    fine?: number;
 }

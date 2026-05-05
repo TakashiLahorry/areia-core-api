@@ -51,4 +51,8 @@ export class CreateCustomerDto {
     @IsOptional()
     @IsBoolean()
     isDefault?: boolean;
+
+    @IsOptional()
+    @IsBoolean()
+    isActive?: boolean;
 }

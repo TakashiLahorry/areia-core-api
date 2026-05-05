@@ -39,6 +39,12 @@ export class StoreConfig {
     @Column({ type: "varchar", length: 100, nullable: true })
     evolutionInstanceStatus: string;
 
+    @Column({ type: "decimal", precision: 10, scale: 2, default: 0 })
+    interest: number;
+
+    @Column({ type: "decimal", precision: 10, scale: 2, default: 0 })
+    fine: number;
+
     @Column({ type: 'enum', enum: ThemePaletteName, default: 'light' })
     themePalette: ThemePaletteName;
 

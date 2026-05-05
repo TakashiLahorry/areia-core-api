@@ -39,6 +39,12 @@ export class Customer {
     @Column({ type: "varchar", length: 2, nullable: true })
     state: string;
 
+    @Column({ type: "boolean", default: true })
+    isActive: boolean;
+
+    @Column({ type: "enum", enum: ["in_days", "in_debit"], default: "in_days" })
+    status: "in_days" | "in_debit";
+
     @Column({ type: "boolean", default: false })
     isDefault: boolean;
 

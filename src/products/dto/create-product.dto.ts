@@ -15,6 +15,26 @@ export class CreateProductDto {
     @IsString()
     barCode?: string;
 
+    @IsOptional()
+    @IsString()
+    ean?: string;
+
+    @IsOptional()
+    @IsString()
+    supplierTaxId?: string;
+
+    @IsOptional()
+    @IsString()
+    supplierProductCode?: string;
+
+    @IsOptional()
+    @IsString()
+    ncm?: string;
+
+    @IsOptional()
+    @IsString()
+    commercialUnit?: string;
+
     @IsNumber()
     price: number;
 

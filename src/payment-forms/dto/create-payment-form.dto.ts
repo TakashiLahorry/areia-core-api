@@ -1,4 +1,4 @@
-import { IsBoolean, IsOptional, IsString } from "class-validator";
+import { IsBoolean, IsNumber, IsOptional, IsString } from "class-validator";
 
 export class CreatePaymentFormDto {
     @IsString()
@@ -6,6 +6,14 @@ export class CreatePaymentFormDto {
 
     @IsString()
     type: string; // e.g., "credit_card", "debit_card", "paypal", etc.
+
+    @IsOptional()
+    @IsBoolean()
+    generateInstallments?: boolean;
+
+    @IsOptional()
+    @IsNumber()
+    quantityInstallments?: number;
 
     @IsOptional()
     @IsBoolean()
