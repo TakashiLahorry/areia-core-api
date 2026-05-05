@@ -30,6 +30,15 @@ export class StoreConfig {
     @Column({ type: "boolean", default: true })
     onlyStoreCustomers: boolean;
 
+    @Column({ type: "varchar", length: 100, nullable: true })
+    evolutionInstanceName: string;
+
+    @Column({ type: "varchar", length: 150, nullable: true })
+    evolutionInstanceId: string;
+
+    @Column({ type: "varchar", length: 100, nullable: true })
+    evolutionInstanceStatus: string;
+
     @Column({ type: 'enum', enum: ThemePaletteName, default: 'light' })
     themePalette: ThemePaletteName;
 

@@ -24,4 +24,16 @@ export class CreateStoreConfigDto {
     @ValidateNested()
     @Type(() => ThemeColorsDto)
     themeColors: ThemeColorsDto;
+
+    @IsOptional()
+    @IsString()
+    evolutionInstanceName?: string;
+
+    @IsOptional()
+    @IsString()
+    evolutionInstanceId?: string;
+
+    @IsOptional()
+    @IsString()
+    evolutionInstanceStatus?: string;
 }
