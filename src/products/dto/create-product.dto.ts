@@ -11,6 +11,10 @@ export class CreateProductDto {
     @IsString()
     description?: string;
 
+    @IsOptional()
+    @IsString()
+    barCode?: string;
+
     @IsNumber()
     price: number;
 

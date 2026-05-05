@@ -12,6 +12,9 @@ export class ProductVariant {
     @Column({ type: "varchar", length: 100 })
     name: string;
 
+    @Column({ type: "varchar", length: 100, nullable: true })
+    barCode: string;
+
     @Column({ type: "decimal", precision: 10, scale: 2 })
     price: number;
 

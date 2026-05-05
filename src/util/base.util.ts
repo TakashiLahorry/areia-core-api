@@ -2,6 +2,8 @@ import { Store } from "@/stores/entities/store.entity";
 import { User } from "@/users/entities/user.entity";
 import { Repository } from "typeorm";
 import { Order } from "@/orders/entities/order.entity";
+import { Product } from "@/products/entities/product.entity";
+import { ProductVariant } from "@/product-variants/entities/product-variant.entity";
 
 export async function generateUniqueStoreSlug(storeRepository: Repository<Store>, storeName: string): Promise<string> {
     const baseSlug = slugify(storeName);
@@ -66,4 +68,35 @@ export function generateCode(length: number): string {
 
 export function onlyNumbers(value: string): string {
     return value.replace(/\D/g, "");
+}
+
+export async function generateUniqueBarCode(
+    productRepository?: Repository<Product>,
+    variantRepository?: Repository<ProductVariant>
+): Promise<string> {
+    let barCode: string;
+    const timestamp = Date.now().toString().slice(-8);
+    let attempt = 0;
+    const maxAttempts = 10;
+
+    do {
+        const random = Math.random().toString(36).substring(2, 7).toUpperCase();
+        barCode = `${timestamp}${random}`;
+        attempt++;
+
+        // Validar unicidade no banco de dados
+        if (productRepository) {
+            const existsInProducts = await productRepository.findOne({ where: { barCode } });
+            if (existsInProducts) continue;
+        }
+
+        if (variantRepository) {
+            const existsInVariants = await variantRepository.findOne({ where: { barCode } });
+            if (existsInVariants) continue;
+        }
+
+        break;
+    } while (attempt < maxAttempts);
+
+    return barCode;
 }

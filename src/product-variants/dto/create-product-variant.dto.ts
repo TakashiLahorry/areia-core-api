@@ -5,6 +5,10 @@ export class CreateProductVariantDto {
     name: string;
 
     @IsOptional()
+    @IsString()
+    barCode?: string;
+
+    @IsOptional()
     @IsNumber()
     price?: number;
 

@@ -5,6 +5,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { ProductVariant } from './entities/product-variant.entity';
 import { Repository } from 'typeorm';
 import { Product } from '@/products/entities/product.entity';
+import { generateUniqueBarCode } from '@/util/base.util';
 
 @Injectable()
 export class ProductVariantsService {
@@ -25,6 +26,14 @@ export class ProductVariantsService {
 
     if (!createProductVariantDto.price) {
       createProductVariantDto.price = product.price;
+    }
+
+    // Gerar barCode automaticamente se não fornecido
+    if (!createProductVariantDto.barCode) {
+      createProductVariantDto.barCode = await generateUniqueBarCode(
+        this.productRepository,
+        this.productVariantRepository
+      );
     }
 
     if (
@@ -78,6 +87,14 @@ export class ProductVariantsService {
         updateProductVariantDto.stock = updateProductVariantDto.stock || 0;
         await this.productRepository.save(variant.product);
       }
+    }
+
+    // Gerar barCode se a variante não tiver e não for fornecido no update
+    if (!variant.barCode && !updateProductVariantDto.barCode) {
+      updateProductVariantDto.barCode = await generateUniqueBarCode(
+        this.productRepository,
+        this.productVariantRepository
+      );
     }
 
     const updatedProductVariant = this.productVariantRepository.merge(variant,

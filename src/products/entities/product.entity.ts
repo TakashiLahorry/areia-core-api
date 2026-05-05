@@ -22,6 +22,9 @@ export class Product {
     @Column({ type: "text", nullable: true })
     description: string;
 
+    @Column({ type: "varchar", length: 100, nullable: true })
+    barCode: string;
+
     @Column({ type: "decimal", precision: 10, scale: 2 })
     price: number;
 

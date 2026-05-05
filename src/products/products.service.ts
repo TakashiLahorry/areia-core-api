@@ -6,6 +6,7 @@ import { Product } from './entities/product.entity';
 import { Repository } from 'typeorm';
 import { Store } from '@/stores/entities/store.entity';
 import { Category } from '@/categories/entities/category.entity';
+import { generateUniqueBarCode } from '@/util/base.util';
 
 @Injectable()
 export class ProductsService {
@@ -29,6 +30,11 @@ export class ProductsService {
     const category = await this.categoryRepository.findOne({ where: { id: createProductDto.category } });
     if (!category) {
       throw new NotFoundException('Category not found');
+    }
+
+    // Gerar barCode automaticamente se não fornecido
+    if (!createProductDto.barCode) {
+      createProductDto.barCode = await generateUniqueBarCode(this.productRepository);
     }
 
     const product = this.productRepository.create({
@@ -67,6 +73,11 @@ export class ProductsService {
     const category = await this.categoryRepository.findOne({ where: { id: updateProductDto.category } });
     if (!category) {
       throw new NotFoundException('Category not found');
+    }
+
+    // Gerar barCode se o produto não tiver e não for fornecido no update
+    if (!product.barCode && !updateProductDto.barCode) {
+      updateProductDto.barCode = await generateUniqueBarCode(this.productRepository);
     }
 
     const updatedProduct = this.productRepository.merge(product,
