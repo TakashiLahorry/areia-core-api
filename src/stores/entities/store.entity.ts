@@ -1,6 +1,9 @@
+import { Category } from "@/categories/entities/category.entity";
+import { PaymentForm } from "@/payment-forms/entities/payment-form.entity";
+import { Product } from "@/products/entities/product.entity";
 import { StoreConfig } from "@/store-configs/entities/store-config.entity";
 import { Tenant } from "@/tenants/entities/tenant.entity";
-import { Column, Entity, JoinColumn, ManyToOne, OneToOne, PrimaryGeneratedColumn } from "typeorm";
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryGeneratedColumn } from "typeorm";
 
 @Entity("stores")
 export class Store {
@@ -70,6 +73,15 @@ export class Store {
 
     @OneToOne(() => StoreConfig, (config) => config.store)
     config: StoreConfig;
+
+    @OneToMany(() => Category, (category) => category.store)
+    categories: Category[];
+
+    @OneToMany(() => Product, (product) => product.store)
+    products: Product[];
+
+    @OneToMany(() => PaymentForm, (paymentForm) => paymentForm.store)
+    paymentForms: PaymentForm[];
 
     @Column({ type: "timestamp", default: () => "CURRENT_TIMESTAMP" })
     createdAt: Date;

@@ -15,7 +15,7 @@ export class Customer {
     @Column({ type: "varchar", length: 150, nullable: true })
     email: string;
 
-    @Column({ type: "varchar", length: 20 })
+    @Column({ type: "varchar", length: 20, unique: true })
     phone: string;
 
     @Column({ type: "boolean", default: false })

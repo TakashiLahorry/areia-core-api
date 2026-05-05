@@ -27,12 +27,6 @@ export class OrdersService {
 
     @InjectRepository(Customer)
     private readonly customerRepository: Repository<Customer>,
-
-    @InjectRepository(Product)
-    private readonly productRepository: Repository<Product>,
-
-    @InjectRepository(ProductVariant)
-    private readonly productVariantRepository: Repository<ProductVariant>,
   ) { }
 
   async create(id: string, createOrderDto: CreateOrderDto) {
@@ -41,17 +35,9 @@ export class OrdersService {
       throw new NotFoundException('Store not found');
     }
 
-    const customer = await this.customerRepository.findOne({
-      where: { id: createOrderDto.customer },
-      relations: ['store'],
-    });
-
-    if (!customer) {
-      throw new NotFoundException('Customer not found');
-    }
-
-    if (customer.store && customer.store.id !== store.id) {
-      throw new ConflictException('Customer does not belong to this store');
+    // Se customer não foi fornecido, deve vir o customerPayload (pedido online)
+    if (!createOrderDto.customer && !createOrderDto.customerPayload) {
+      throw new ConflictException('Either customer ID or customerPayload must be provided');
     }
 
     if (!createOrderDto.items?.length) {
@@ -59,6 +45,38 @@ export class OrdersService {
     }
 
     return this.orderRepository.manager.transaction(async manager => {
+      let customer: Customer;
+
+      if (createOrderDto.customer) {
+        const foundCustomer = await manager.getRepository(Customer).findOne({
+          where: { id: createOrderDto.customer },
+          relations: ['store'],
+        });
+
+        if (!foundCustomer) {
+          throw new NotFoundException('Customer not found');
+        }
+
+        if (foundCustomer.store && foundCustomer.store.id !== store.id) {
+          throw new ConflictException('Customer does not belong to this store');
+        }
+
+        customer = foundCustomer;
+      } else {
+        const customerRepo = manager.getRepository(Customer);
+        const payload = createOrderDto.customerPayload!;
+
+        if (payload.phoneIsWhatsapp) {
+          payload.whatsapp = payload.phone;
+        }
+
+        const newCustomer = customerRepo.create({
+          ...payload
+        });
+
+        customer = await customerRepo.save(newCustomer);
+      }
+
       const orderRepo = manager.getRepository(Order);
       const orderItemRepo = manager.getRepository(OrderItem);
       const productRepo = manager.getRepository(Product);
@@ -150,6 +168,18 @@ export class OrdersService {
   async findOne(id: string) {
     const order = await this.orderRepository.findOne({
       where: { id },
+      relations: ['customer', 'store', 'items', 'items.product', 'items.variant'],
+    });
+    if (!order) {
+      throw new NotFoundException('Order not found');
+    }
+
+    return order;
+  }
+
+  async findByCode(code: string) {
+    const order = await this.orderRepository.findOne({
+      where: { code },
       relations: ['customer', 'store', 'items', 'items.product', 'items.variant'],
     });
     if (!order) {

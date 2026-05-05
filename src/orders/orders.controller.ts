@@ -44,6 +44,18 @@ export class OrdersController {
     };
   }
 
+  @Get('check/:code')
+  async findByCode(@Param('code') code: string) {
+    const order = await this.ordersService.findByCode(code);
+
+    return {
+      status: 'SUCCESS',
+      code: HttpStatus.OK,
+      message: 'Order retrieved successfully',
+      data: order,
+    };
+  }
+
   @Patch(':id')
   async update(@Param('id') id: string, @Body() updateOrderDto: UpdateOrderDto) {
     const order = await this.ordersService.update(id, updateOrderDto);

@@ -2,10 +2,17 @@ import { OrderChannel, OrderStatus } from "@/types/enums/order.enum";
 import { CreateOrderItemDto } from "@/order-items/dto/create-order-item.dto";
 import { Type } from "class-transformer";
 import { IsArray, IsEnum, IsNumber, IsOptional, IsString, Min, ValidateNested } from "class-validator";
+import { CreateCustomerDto } from "@/customers/dto/create-customer.dto";
 
 export class CreateOrderDto {
+    @IsOptional()
     @IsString()
-    customer: string;
+    customer?: string;
+
+    @IsOptional()
+    @ValidateNested()
+    @Type(() => CreateCustomerDto)
+    customerPayload?: CreateCustomerDto;
 
     @IsOptional()
     @IsEnum(OrderStatus)

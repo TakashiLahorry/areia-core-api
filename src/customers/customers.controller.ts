@@ -43,6 +43,18 @@ export class CustomersController {
     };
   }
 
+  @Get('validate/:phone')
+  async findByPhone(@Param('phone') phone: string) {
+    const customer = await this.customersService.findByPhone(phone);
+
+    return {
+      status: "SUCCESS",
+      code: HttpStatus.OK,
+      message: customer ? "Customer retrieved successfully" : "Customer not found",
+      data: customer,
+    };
+  }
+
   @Patch(':id')
   async update(@Param('id') id: string, @Body() updateCustomerDto: UpdateCustomerDto) {
     const customer = await this.customersService.update(id, updateCustomerDto);

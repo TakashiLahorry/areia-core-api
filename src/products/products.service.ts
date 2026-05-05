@@ -55,7 +55,7 @@ export class ProductsService {
       throw new NotFoundException('Store not found');
     }
 
-    return this.productRepository.find({ where: { store: { id } }, relations: ["category", "variants"] });
+    return this.productRepository.find({ where: { store: { id } }, relations: ["category", "variants", "store"] });
   }
 
   async update(id: string, updateProductDto: UpdateProductDto) {

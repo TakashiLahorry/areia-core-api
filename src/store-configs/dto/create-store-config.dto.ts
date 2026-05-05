@@ -1,7 +1,7 @@
 import { ThemePaletteName } from "@/types/enums/theme-palette.enum";
-import type { ThemeColors } from "@/types/interfaces/theme-colors";
 import { Type } from "class-transformer";
 import { IsBoolean, IsEnum, IsOptional, IsString, ValidateNested } from "class-validator";
+import { ThemeColorsDto } from "./theme-color.dto";
 
 export class CreateStoreConfigDto {
     @IsOptional()
@@ -22,6 +22,6 @@ export class CreateStoreConfigDto {
 
     @IsOptional()
     @ValidateNested()
-    @Type(() => Object)
-    themeColors: ThemeColors;
+    @Type(() => ThemeColorsDto)
+    themeColors: ThemeColorsDto;
 }

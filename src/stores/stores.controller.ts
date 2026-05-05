@@ -34,6 +34,19 @@ export class StoresController {
     };
   }
 
+  @Get('/slug/:slug')
+  async findBySlug(@Param('slug') slug: string) {
+    const store = await this.storesService.findBySlug(slug);
+
+    return {
+      status: "SUCCESS",
+      code: HttpStatus.OK,
+      message: "Store retrieved successfully",
+      data: store,
+    };
+  }
+
+
   @Get('/all/:id')
   async findAll(@Param('id') id: string,) {
     const stores = await this.storesService.findAll(id);

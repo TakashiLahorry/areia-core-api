@@ -47,8 +47,8 @@ export class StoresService {
     return store;
   }
 
-  async findBySlug(subdomain: string) {
-    const store = await this.storeRepository.findOne({ where: { subdomain } });
+  async findBySlug(slug: string) {
+    const store = await this.storeRepository.findOne({ where: { slug: slug }, relations: ['config', 'categories', 'products'] });
     if (!store) {
       throw new NotFoundException('Store not found');
     }
