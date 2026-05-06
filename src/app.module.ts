@@ -17,6 +17,7 @@ import { StoreConfigsModule } from './store-configs/store-configs.module';
 import { PaymentFormsModule } from './payment-forms/payment-forms.module';
 import { PaymentsModule } from './payments/payments.module';
 import { PaymentInfosModule } from './payment-infos/payment-infos.module';
+import { DocumentsModule } from './documents/documents.module';
 
 @Module({
   imports: [
@@ -40,6 +41,7 @@ import { PaymentInfosModule } from './payment-infos/payment-infos.module';
     PaymentFormsModule,
     PaymentsModule,
     PaymentInfosModule,
+    DocumentsModule,
   ],
 
   controllers: [AppController],

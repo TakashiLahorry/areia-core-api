@@ -17,5 +17,9 @@ export class CreatePaymentFormDto {
 
     @IsOptional()
     @IsBoolean()
+    showInCheckout?: boolean;
+
+    @IsOptional()
+    @IsBoolean()
     isActive?: boolean;
 }

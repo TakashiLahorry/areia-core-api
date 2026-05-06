@@ -22,6 +22,9 @@ export class PaymentForm {
     @Column({ type: "integer", nullable: true, default: 0 })
     quantityInstallments: number;
 
+    @Column({ type: "boolean", default: false })
+    showInCheckout: boolean;
+
     @Column({ type: "boolean", default: true })
     isActive: boolean;
 
