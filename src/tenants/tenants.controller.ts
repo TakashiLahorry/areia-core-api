@@ -55,6 +55,18 @@ export class TenantsController {
     };
   }
 
+  @Patch('document/:document')
+  async updateByDocument(@Param('document') document: string, @Body() updateTenantDto: UpdateTenantDto) {
+    const tenant = await this.tenantsService.updateByDocument(document, updateTenantDto);
+
+    return {
+      status: "SUCCESS",
+      code: HttpStatus.OK,
+      message: "Account updated successfully",
+      data: tenant,
+    };
+  }
+
   @Delete(':id')
   async remove(@Param('id') id: string) {
     await this.tenantsService.remove(id);

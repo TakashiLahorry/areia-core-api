@@ -114,6 +114,14 @@ export class TenantsService {
     return await this.tenantRepository.save(updatedTenant);
   }
 
+  async updateByDocument(document: string, updateTenantDto: UpdateTenantDto) {
+    const tenant = await this.tenantRepository.findOne({ where: { document } });
+    if (!tenant) throw new NotFoundException("Tenant not found");
+
+    const updatedTenant = this.tenantRepository.merge(tenant, updateTenantDto);
+    return await this.tenantRepository.save(updatedTenant);
+  }
+
   async remove(id: string) {
     const tenant = await this.tenantRepository.findOne({
       where: { id },
