@@ -18,6 +18,7 @@ import { PaymentFormsModule } from './payment-forms/payment-forms.module';
 import { PaymentsModule } from './payments/payments.module';
 import { PaymentInfosModule } from './payment-infos/payment-infos.module';
 import { DocumentsModule } from './documents/documents.module';
+import { LicenseModule } from './license/license.module';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import { DocumentsModule } from './documents/documents.module';
     PaymentsModule,
     PaymentInfosModule,
     DocumentsModule,
+    LicenseModule,
   ],
 
   controllers: [AppController],

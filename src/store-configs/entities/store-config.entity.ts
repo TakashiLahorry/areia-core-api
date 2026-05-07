@@ -12,18 +12,6 @@ export class StoreConfig {
     @JoinColumn({ name: "store_id" })
     store: Store;
 
-    @Column({ type: "varchar", length: 255, nullable: true })
-    licenseKey: string;
-
-    @Column({ type: "boolean", default: false })
-    licenseValid: boolean;
-
-    @Column({ type: "timestamp with time zone", nullable: true })
-    licenceExpiryDate: Date;
-
-    @Column({ type: "integer", default: 0 })
-    remainingLicenseDays: number;
-
     @Column({ type: "boolean", default: false })
     preferStoreDefaultCustomer: boolean;
 

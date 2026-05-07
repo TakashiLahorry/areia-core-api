@@ -5,7 +5,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Tenant } from './entities/tenant.entity';
 import { User } from '@/users/entities/user.entity';
 import { Store } from '@/stores/entities/store.entity';
-import { generateUniqueAccessCode, generateUniqueStoreSlug, onlyNumbers } from '@/util/base.util';
+import { formatCpfCnpj, generateUniqueAccessCode, generateUniqueStoreSlug, onlyNumbers } from '@/util/base.util';
 import { Repository } from 'typeorm';
 
 import * as bcrypt from "bcrypt";
@@ -115,7 +115,9 @@ export class TenantsService {
   }
 
   async updateByDocument(document: string, updateTenantDto: UpdateTenantDto) {
-    const tenant = await this.tenantRepository.findOne({ where: { document } });
+    document = formatCpfCnpj(document);
+    
+    const tenant = await this.tenantRepository.findOne({ where: {  } });
     if (!tenant) throw new NotFoundException("Tenant not found");
 
     const updatedTenant = this.tenantRepository.merge(tenant, updateTenantDto);

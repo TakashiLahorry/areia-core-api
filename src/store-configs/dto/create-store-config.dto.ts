@@ -5,10 +5,6 @@ import { ThemeColorsDto } from "./theme-color.dto";
 
 export class CreateStoreConfigDto {
     @IsOptional()
-    @IsString()
-    licenseKey: string;
-
-    @IsOptional()
     @IsBoolean()
     preferStoreDefaultCustomer: boolean;
 

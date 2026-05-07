@@ -1,4 +1,5 @@
-import { Column, Entity, PrimaryGeneratedColumn } from "typeorm";
+import { License } from "@/license/entities/license.entity";
+import { Column, Entity, OneToOne, PrimaryGeneratedColumn } from "typeorm";
 
 @Entity("tenants")
 export class Tenant {
@@ -22,6 +23,12 @@ export class Tenant {
 
     @Column({ type: "boolean", default: false })
     active: boolean;
+
+
+    @OneToOne(() => License, (license) => license.tenant, {
+        nullable: true,
+    })
+    license: License;
 
     @Column({ type: "timestamp", default: () => "CURRENT_TIMESTAMP" })
     createdAt: Date;

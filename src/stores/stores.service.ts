@@ -35,7 +35,7 @@ export class StoresService {
   }
 
   async findAll(id: string) {
-    return this.storeRepository.find({ where: { tenant: { id } }, relations: ['tenant', 'config'] });
+    return this.storeRepository.find({ where: { tenant: { id } }, relations: ['tenant', 'tenant.license', 'config'] });
   }
 
   async findOne(id: string) {
