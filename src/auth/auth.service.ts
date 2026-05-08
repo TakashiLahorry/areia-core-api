@@ -1,10 +1,11 @@
 /* eslint-disable prettier/prettier */
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { User } from 'src/users/entities/user.entity';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
+import { EmailService } from '@/common/email/email.service';
 
 @Injectable()
 export class AuthService {
@@ -12,6 +13,7 @@ export class AuthService {
         @InjectRepository(User)
         private readonly userRepository: Repository<User>,
         private readonly jwtService: JwtService,
+        private readonly emailService: EmailService,
     ) { }
 
     async authenticateUser(accessCode: string, password: string) {
@@ -53,5 +55,107 @@ export class AuthService {
                 changedPassword: user.changedPassword,
             },
         };
+    }
+
+    async changePassword(userId: string, oldPassword: string, newPassword: string) {
+        const user = await this.userRepository
+            .createQueryBuilder('user')
+            .addSelect('user.password')
+            .where('user.id = :userId', { userId })
+            .getOne();
+
+        if (!user) {
+            throw new NotFoundException('User not found!');
+        }
+
+        const oldPasswordMatch = await bcrypt.compare(oldPassword, user.password);
+        if (!oldPasswordMatch) {
+            throw new BadRequestException('Old password is incorrect');
+        }
+
+        user.password = await bcrypt.hash(newPassword, 10);
+        user.changedPassword = true;
+        user.passwordResetCode = null;
+        user.passwordResetExpiresAt = null;
+
+        await this.userRepository.save(user);
+
+        return { message: 'Password updated successfully' };
+    }
+
+    async requestPasswordReset(accessCode: string) {
+        const user = await this.userRepository
+            .createQueryBuilder('user')
+            .addSelect('user.passwordResetCode')
+            .addSelect('user.passwordResetExpiresAt')
+            .where('user.accessCode = :accessCode', { accessCode })
+            .getOne();
+
+        if (!user) {
+            throw new NotFoundException('User not found!');
+        }
+
+        if (!user.email) {
+            throw new BadRequestException('User email is not configured');
+        }
+
+        const recoveryCode = this.generateRecoveryCode();
+        const expiresInMinutes = 15;
+
+        user.passwordResetCode = await bcrypt.hash(recoveryCode, 10);
+        user.passwordResetExpiresAt = new Date(Date.now() + expiresInMinutes * 60 * 1000);
+        await this.userRepository.save(user);
+
+        await this.emailService.sendPasswordRecoveryEmail({
+            to: user.email,
+            name: user.name,
+            accessCode: user.accessCode,
+            recoveryCode,
+            expiresInMinutes,
+        });
+
+        return {
+            message: 'Password recovery code sent to email',
+            accessCode: user.accessCode,
+        };
+    }
+
+    async confirmPasswordReset(accessCode: string, recoveryCode: string, newPassword: string) {
+        const user = await this.userRepository
+            .createQueryBuilder('user')
+            .addSelect('user.passwordResetCode')
+            .addSelect('user.passwordResetExpiresAt')
+            .where('user.accessCode = :accessCode', { accessCode })
+            .getOne();
+
+        if (!user) {
+            throw new NotFoundException('User not found!');
+        }
+
+        if (!user.passwordResetCode || !user.passwordResetExpiresAt) {
+            throw new BadRequestException('No password recovery request found');
+        }
+
+        if (user.passwordResetExpiresAt.getTime() < Date.now()) {
+            throw new BadRequestException('Password recovery code has expired');
+        }
+
+        const codeMatch = await bcrypt.compare(recoveryCode, user.passwordResetCode);
+        if (!codeMatch) {
+            throw new BadRequestException('Invalid recovery code');
+        }
+
+        user.password = await bcrypt.hash(newPassword, 10);
+        user.changedPassword = true;
+        user.passwordResetCode = null;
+        user.passwordResetExpiresAt = null;
+
+        await this.userRepository.save(user);
+
+        return { message: 'Password reset successfully' };
+    }
+
+    private generateRecoveryCode() {
+        return Math.floor(100000 + Math.random() * 900000).toString();
     }
 }

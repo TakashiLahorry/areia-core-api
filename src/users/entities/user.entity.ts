@@ -29,6 +29,12 @@ export class User {
     @Column({ type: "boolean", default: false })
     changedPassword: boolean;
 
+    @Column({ type: "varchar", length: 255, nullable: true, select: false })
+    passwordResetCode: string | null;
+
+    @Column({ type: "timestamp", nullable: true, select: false })
+    passwordResetExpiresAt: Date | null;
+
     @Column({ type: "timestamp", default: () => "CURRENT_TIMESTAMP" })
     createdAt: Date;
 

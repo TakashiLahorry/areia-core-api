@@ -88,7 +88,19 @@ export class TenantsService {
 
       await userRepository.save(defaultUser);
 
-      return tenant;
+      const user = {
+        name: adminName,
+        accessCode,
+        active: true,
+        adminPassword,
+        changedPassword: false,
+        email: tenant.email,
+      }
+
+      return {
+        tenant,
+        user
+      };
     });
   }
 
@@ -116,8 +128,8 @@ export class TenantsService {
 
   async updateByDocument(document: string, updateTenantDto: UpdateTenantDto) {
     document = formatCpfCnpj(document);
-    
-    const tenant = await this.tenantRepository.findOne({ where: {  } });
+
+    const tenant = await this.tenantRepository.findOne({ where: {} });
     if (!tenant) throw new NotFoundException("Tenant not found");
 
     const updatedTenant = this.tenantRepository.merge(tenant, updateTenantDto);
