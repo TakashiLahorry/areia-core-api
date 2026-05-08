@@ -21,9 +21,6 @@ export class PaymentsService {
     @InjectRepository(Payment)
     private readonly paymentRepository: Repository<Payment>,
 
-    @InjectRepository(PaymentInfo)
-    private readonly paymentInfoRepository: Repository<PaymentInfo>,
-
     @InjectRepository(PaymentForm)
     private readonly paymentFormRepository: Repository<PaymentForm>,
 
@@ -35,12 +32,6 @@ export class PaymentsService {
 
     @InjectRepository(Store)
     private readonly storeRepository: Repository<Store>,
-
-    @InjectRepository(Product)
-    private readonly productRepository: Repository<Product>,
-
-    @InjectRepository(ProductVariant)
-    private readonly productVariantRepository: Repository<ProductVariant>,
   ) { }
 
   async create(orderId: string, createPaymentDto: CreatePaymentDto) {
@@ -157,6 +148,7 @@ export class PaymentsService {
         'order',
         'order.customer',
         'accountsReceivable',
+        'accountsReceivable.order',
         'accountsReceivable.customer',
         'accountsReceivableInfo',
         'paymentInfos',

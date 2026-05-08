@@ -1,3 +1,4 @@
+import { AccountsReceivableInfo } from '@/accounts_receivable_info/entities/accounts_receivable_info.entity';
 import { Order } from '@/orders/entities/order.entity';
 import { Payment } from '@/payments/entities/payment.entity';
 import { OrderChannel, OrderStatus } from '@/types/enums/order.enum';
@@ -57,6 +58,23 @@ export interface PaymentReceiptView {
   discount: string;
   totalDue: string;
   totalPaid: string;
+}
+
+export interface InstallmentReceiptView {
+  brandName: string;
+  storeLogoUrl?: string | null;
+  subtitle: string;
+  orderCode: string;
+  customerName: string;
+  issuedAt: string;
+  installmentNumber: string;
+  installmentAmount: string;
+  dueDate: string;
+  paymentDate: string;
+  penaltyFee: string;
+  interestFee: string;
+  totalAmount: string;
+  status: string;
 }
 
 export function buildOrderSaleView(order: Order): OrderSaleView {
@@ -134,5 +152,38 @@ export function buildPaymentReceiptView(payment: Payment): PaymentReceiptView {
     discount: discStr,
     totalDue: formatBRL(payment.totalPayable),
     totalPaid: formatBRL(payment.totalPaid),
+  };
+}
+
+export function buildInstallmentReceiptView(
+  installment: AccountsReceivableInfo,
+  orderCode: string,
+  storeName: string,
+  storeLogoUrl: string | null | undefined,
+  customerName: string,
+): InstallmentReceiptView {
+  const statusMap: Record<string, string> = {
+    pending: 'Pendente',
+    paid: 'Pago',
+    overdue: 'Vencido',
+  };
+
+  return {
+    brandName: escapeHtml(storeName ?? 'Loja'),
+    storeLogoUrl: storeLogoUrl ?? null,
+    subtitle: 'Comprovante de recebimento de parcela',
+    orderCode: escapeHtml(orderCode),
+    customerName: escapeHtml(customerName ?? '—'),
+    issuedAt: formatDateTime(installment.paymentDate ?? new Date()),
+    installmentNumber: `${installment.installment}`,
+    installmentAmount: formatBRL(installment.amount),
+    dueDate: formatDateTime(installment.dueDate),
+    paymentDate: installment.paymentDate
+      ? formatDateTime(installment.paymentDate)
+      : '—',
+    penaltyFee: formatBRL(installment.penaltyFee),
+    interestFee: formatBRL(installment.interestFee),
+    totalAmount: formatBRL(installment.totalAmount),
+    status: statusMap[installment.status] ?? installment.status,
   };
 }

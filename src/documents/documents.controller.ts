@@ -31,4 +31,18 @@ export class DocumentsController {
 
     res.status(HttpStatus.OK).send(buffer);
   }
+
+  @Get('installments/:installmentId/recebimento')
+  async installmentReceiptPdf(@Param('installmentId') installmentId: string, @Res() res: Response) {
+    console.log(installmentId)
+    const { buffer, filename } = await this.documentsService.getInstallmentReceiptPdf(installmentId);
+
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Length': buffer.length,
+    });
+
+    res.status(HttpStatus.OK).send(buffer);
+  }
 }
