@@ -1,3 +1,5 @@
+import { AccountsReceivable } from '@/accounts_receivable/entities/accounts_receivable.entity';
+import { AccountsReceivableInfo } from '@/accounts_receivable_info/entities/accounts_receivable_info.entity';
 import { Order } from '@/orders/entities/order.entity';
 import { OrderItem } from '@/order-items/entities/order-item.entity';
 import { PaymentInfo } from '@/payment-infos/entities/payment-info.entity';
@@ -28,6 +30,9 @@ export class PaymentsService {
     @InjectRepository(Order)
     private readonly orderRepository: Repository<Order>,
 
+    @InjectRepository(AccountsReceivableInfo)
+    private readonly accountsReceivableInfoRepository: Repository<AccountsReceivableInfo>,
+
     @InjectRepository(Store)
     private readonly storeRepository: Repository<Store>,
 
@@ -45,8 +50,13 @@ export class PaymentsService {
     });
 
     if (!order) {
-      throw new NotFoundException('Order not found');
+      return this.createAccountsReceivablePayment(createPaymentDto, orderId);
     }
+
+    if (order.status === OrderStatus.FINALIZED) {
+      throw new ConflictException('Finalized orders must be received by installment flow');
+    }
+
 
     const existingPayment = await this.paymentRepository.findOne({
       where: { order: { id: orderId } },
@@ -113,9 +123,23 @@ export class PaymentsService {
 
       return paymentRepo.findOne({
         where: { id: savedPayment.id },
-        relations: ['order', 'order.customer', 'paymentInfos', 'paymentInfos.paymentForm'],
+        relations: [
+          'order',
+          'order.customer',
+          'accountsReceivable',
+          'accountsReceivableInfo',
+          'paymentInfos',
+          'paymentInfos.paymentForm',
+        ],
       });
     });
+  }
+
+  async receiveInstallment(installmentId: string, createPaymentDto: CreatePaymentDto) {
+    return this.createAccountsReceivablePayment(
+      { ...createPaymentDto, accountsReceivableInfo: installmentId },
+      installmentId,
+    );
   }
 
   async findAll(storeId: string) {
@@ -125,8 +149,19 @@ export class PaymentsService {
     }
 
     return this.paymentRepository.find({
-      where: { order: { store: { id: storeId } } },
-      relations: ['order', 'order.customer', 'paymentInfos', 'paymentInfos.paymentForm'],
+      where: [
+        { order: { store: { id: storeId } } },
+        { accountsReceivable: { store: { id: storeId } } },
+      ],
+      relations: [
+        'order',
+        'order.customer',
+        'accountsReceivable',
+        'accountsReceivable.customer',
+        'accountsReceivableInfo',
+        'paymentInfos',
+        'paymentInfos.paymentForm',
+      ],
       order: { createdAt: 'DESC' },
     });
   }
@@ -134,7 +169,15 @@ export class PaymentsService {
   async findOne(id: string) {
     const payment = await this.paymentRepository.findOne({
       where: { id },
-      relations: ['order', 'order.customer', 'paymentInfos', 'paymentInfos.paymentForm'],
+      relations: [
+        'order',
+        'order.customer',
+        'accountsReceivable',
+        'accountsReceivable.customer',
+        'accountsReceivableInfo',
+        'paymentInfos',
+        'paymentInfos.paymentForm',
+      ],
     });
     if (!payment) {
       throw new NotFoundException('Payment not found');
@@ -146,7 +189,7 @@ export class PaymentsService {
   async update(id: string, updatePaymentDto: UpdatePaymentDto) {
     const payment = await this.paymentRepository.findOne({
       where: { id },
-      relations: ['order', 'order.store', 'paymentInfos'],
+      relations: ['order', 'order.store', 'accountsReceivable', 'accountsReceivable.store', 'accountsReceivableInfo', 'paymentInfos'],
     });
     if (!payment) {
       throw new NotFoundException('Payment not found');
@@ -185,8 +228,9 @@ export class PaymentsService {
             throw new NotFoundException(`Payment form not found: ${info.paymentForm}`);
           }
 
-          if (paymentForm.store.id !== payment.order.store.id) {
-            throw new ConflictException('Payment form does not belong to this order store');
+          const paymentStoreId = payment.order?.store?.id ?? payment.accountsReceivable?.store?.id;
+          if (!paymentStoreId || paymentForm.store.id !== paymentStoreId) {
+            throw new ConflictException('Payment form does not belong to this payment store');
           }
 
           nextPaymentInfos.push(
@@ -203,7 +247,15 @@ export class PaymentsService {
 
       return paymentRepo.findOne({
         where: { id: payment.id },
-        relations: ['order', 'order.customer', 'paymentInfos', 'paymentInfos.paymentForm'],
+        relations: [
+          'order',
+          'order.customer',
+          'accountsReceivable',
+          'accountsReceivable.customer',
+          'accountsReceivableInfo',
+          'paymentInfos',
+          'paymentInfos.paymentForm',
+        ],
       });
     });
   }
@@ -215,6 +267,108 @@ export class PaymentsService {
     }
 
     return this.paymentRepository.remove(payment);
+  }
+
+  private async createAccountsReceivablePayment(createPaymentDto: CreatePaymentDto, fallbackInstallmentId?: string) {
+    const installmentId = createPaymentDto.accountsReceivableInfo ?? fallbackInstallmentId;
+    if (!installmentId) {
+      throw new NotFoundException('Order not found');
+    }
+
+    const installment = await this.accountsReceivableInfoRepository.findOne({
+      where: { id: installmentId },
+      relations: ['accounts_receivable', 'accounts_receivable.store'],
+    });
+    if (!installment) {
+      throw new NotFoundException('Accounts receivable installment not found');
+    }
+
+    if (installment.status === 'paid') {
+      throw new ConflictException('Installment is already paid');
+    }
+
+    const existingPayment = await this.paymentRepository.findOne({
+      where: { accountsReceivableInfo: { id: installment.id } },
+    });
+    if (existingPayment) {
+      throw new ConflictException('This installment already has a payment registered');
+    }
+
+    if (!createPaymentDto.paymentInfos?.length) {
+      throw new ConflictException('Payment must include at least one payment info');
+    }
+
+    return this.paymentRepository.manager.transaction(async manager => {
+      const paymentRepo = manager.getRepository(Payment);
+      const paymentInfoRepo = manager.getRepository(PaymentInfo);
+      const installmentRepo = manager.getRepository(AccountsReceivableInfo);
+      const accountRepo = manager.getRepository(AccountsReceivable);
+
+      const account = await accountRepo.findOne({
+        where: { id: installment.accounts_receivable.id },
+      });
+      if (!account) {
+        throw new NotFoundException('Accounts receivable not found');
+      }
+
+      const payment = paymentRepo.create({
+        order: null,
+        accountsReceivable: account,
+        accountsReceivableInfo: installment,
+        totalPayable: createPaymentDto.totalPayable,
+        discountType: createPaymentDto.discountType ?? 'fixed',
+        discount: createPaymentDto.discount ?? 0,
+        totalPaid: createPaymentDto.totalPaid,
+        change: createPaymentDto.change ?? 0,
+      });
+
+      const savedPayment = await paymentRepo.save(payment);
+
+      const paymentInfos: PaymentInfo[] = [];
+      for (const info of createPaymentDto.paymentInfos) {
+        const paymentForm = await this.paymentFormRepository.findOne({
+          where: { id: info.paymentForm },
+          relations: ['store'],
+        });
+
+        if (!paymentForm) {
+          throw new NotFoundException(`Payment form not found: ${info.paymentForm}`);
+        }
+
+        if (paymentForm.store.id !== installment.accounts_receivable.store.id) {
+          throw new ConflictException('Payment form does not belong to this accounts receivable store');
+        }
+
+        paymentInfos.push(
+          paymentInfoRepo.create({
+            payment: savedPayment,
+            paymentForm,
+            amount: info.amount,
+          }),
+        );
+      }
+
+      if (paymentInfos.length) {
+        await paymentInfoRepo.save(paymentInfos);
+      }
+
+      installment.status = 'paid';
+      installment.paymentDate = new Date();
+      await installmentRepo.save(installment);
+
+      return paymentRepo.findOne({
+        where: { id: savedPayment.id },
+        relations: [
+          'order',
+          'order.customer',
+          'accountsReceivable',
+          'accountsReceivable.customer',
+          'accountsReceivableInfo',
+          'paymentInfos',
+          'paymentInfos.paymentForm',
+        ],
+      });
+    });
   }
 
   private async adjustStock(items: OrderItem[], action: 'decrease' | 'increase', manager: EntityManager) {

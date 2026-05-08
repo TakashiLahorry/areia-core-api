@@ -8,10 +8,21 @@ import { Customer } from '@/customers/entities/customer.entity';
 import { Product } from '@/products/entities/product.entity';
 import { ProductVariant } from '@/product-variants/entities/product-variant.entity';
 import { OrderItem } from '@/order-items/entities/order-item.entity';
+import { AccountsReceivable } from '@/accounts_receivable/entities/accounts_receivable.entity';
+import { AccountsReceivableInfo } from '@/accounts_receivable_info/entities/accounts_receivable_info.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Order, Store, Customer, Product, ProductVariant, OrderItem])
+    TypeOrmModule.forFeature([
+      Order,
+      Store,
+      Customer,
+      Product,
+      ProductVariant,
+      OrderItem,
+      AccountsReceivable,
+      AccountsReceivableInfo,
+    ]),
   ],
   controllers: [OrdersController],
   providers: [OrdersService],

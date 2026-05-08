@@ -10,6 +10,10 @@ export class CreateOrderDto {
     customer?: string;
 
     @IsOptional()
+    @IsString()
+    paymentPlan?: string;
+
+    @IsOptional()
     @ValidateNested()
     @Type(() => CreateCustomerDto)
     customerPayload?: CreateCustomerDto;

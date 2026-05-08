@@ -1,5 +1,6 @@
 import { Customer } from "@/customers/entities/customer.entity";
 import { OrderItem } from "@/order-items/entities/order-item.entity";
+import { PaymentPlan } from "@/payment_plans/entities/payment_plan.entity";
 import { Store } from "@/stores/entities/store.entity";
 import { OrderChannel, OrderStatus } from "@/types/enums/order.enum";
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn } from "typeorm";
@@ -19,6 +20,10 @@ export class Order {
     @ManyToOne(() => Customer)
     @JoinColumn({ name: "customer_id" })
     customer: Customer;
+
+    @ManyToOne(() => PaymentPlan, { nullable: true, onDelete: "SET NULL" })
+    @JoinColumn({ name: "payment_plan_id" })
+    paymentPlan: PaymentPlan | null;
 
     @Column({ type: "enum", enum: OrderStatus, default: OrderStatus.PENDING })
     status: OrderStatus;

@@ -9,10 +9,22 @@ import { PaymentForm } from '@/payment-forms/entities/payment-form.entity';
 import { Store } from '@/stores/entities/store.entity';
 import { Product } from '@/products/entities/product.entity';
 import { ProductVariant } from '@/product-variants/entities/product-variant.entity';
+import { AccountsReceivable } from '@/accounts_receivable/entities/accounts_receivable.entity';
+import { AccountsReceivableInfo } from '@/accounts_receivable_info/entities/accounts_receivable_info.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([Payment, Order, PaymentInfo, PaymentForm, Store, Product, ProductVariant]),
+    TypeOrmModule.forFeature([
+      Payment,
+      Order,
+      PaymentInfo,
+      PaymentForm,
+      Store,
+      Product,
+      ProductVariant,
+      AccountsReceivable,
+      AccountsReceivableInfo,
+    ]),
   ],
   controllers: [PaymentsController],
   providers: [PaymentsService],

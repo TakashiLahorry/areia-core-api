@@ -9,6 +9,7 @@ function orderStatusLabel(status: OrderStatus): string {
     [OrderStatus.CONFIRMED]: 'Confirmado',
     [OrderStatus.PREPARING]: 'Em preparação',
     [OrderStatus.DELIVERED]: 'Entregue',
+    [OrderStatus.FINALIZED]: 'Finalizado',
     [OrderStatus.CANCELLED]: 'Cancelado',
   };
   return map[status] ?? status;
@@ -52,7 +53,7 @@ export interface PaymentReceiptView {
   orderCode: string;
   customerName: string;
   issuedAt: string;
-  paymentRows: { nameHtml: string; type: string; amount: string }[];
+  paymentRows: { nameHtml: string; amount: string }[];
   discount: string;
   totalDue: string;
   totalPaid: string;
@@ -63,7 +64,7 @@ export function buildOrderSaleView(order: Order): OrderSaleView {
     (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
   );
 
-  const itemRows = items.map(it => {
+  const itemRows = items.map((it) => {
     const base = escapeHtml(it.product?.name ?? 'Produto');
     const vn = it.variant?.name;
     const nameHtml =
@@ -90,7 +91,9 @@ export function buildOrderSaleView(order: Order): OrderSaleView {
     orderCode: escapeHtml(order.code),
     issuedAt: formatDateTime(order.createdAt ?? new Date()),
     statusLabel: orderStatusLabel(order.status),
-    statusIsDelivered: order.status === OrderStatus.DELIVERED,
+    statusIsDelivered:
+      order.status === OrderStatus.DELIVERED ||
+      order.status === OrderStatus.FINALIZED,
     channelLabel: channelLabel(order.channel),
     customerName: escapeHtml(c?.name ?? '—'),
     customerPhone: escapeHtml(c?.phone ?? '—'),
@@ -111,9 +114,8 @@ export function buildPaymentReceiptView(payment: Payment): PaymentReceiptView {
   const c = order?.customer;
 
   const rows =
-    payment.paymentInfos?.map(pi => ({
+    payment.paymentInfos?.map((pi) => ({
       nameHtml: escapeHtml(pi.paymentForm?.name ?? 'Pagamento'),
-      type: pi.paymentForm?.type ?? '',
       amount: formatBRL(pi.amount),
     })) ?? [];
 
@@ -125,7 +127,9 @@ export function buildPaymentReceiptView(payment: Payment): PaymentReceiptView {
     subtitle: 'Comprovante de recebimento de pagamento',
     orderCode: escapeHtml(order?.code ?? ''),
     customerName: escapeHtml(c?.name ?? '—'),
-    issuedAt: formatDateTime(payment.updatedAt ?? payment.createdAt ?? new Date()),
+    issuedAt: formatDateTime(
+      payment.updatedAt ?? payment.createdAt ?? new Date(),
+    ),
     paymentRows: rows,
     discount: discStr,
     totalDue: formatBRL(payment.totalPayable),

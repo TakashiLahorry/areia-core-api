@@ -28,6 +28,9 @@ export class PaymentInfosService {
     if (!payment) {
       throw new NotFoundException('Payment not found');
     }
+    if (!payment.order) {
+      throw new ConflictException('Payment info operations are only available for order payments');
+    }
 
     const paymentForm = await this.paymentFormRepository.findOne({
       where: { id: createPaymentInfoDto.paymentForm },
@@ -70,6 +73,10 @@ export class PaymentInfosService {
     if (!paymentInfo) {
       throw new NotFoundException('Payment info not found');
     }
+    const paymentOrder = paymentInfo.payment.order;
+    if (!paymentOrder) {
+      throw new ConflictException('Payment info operations are only available for order payments');
+    }
 
     return paymentInfo;
   }
@@ -82,6 +89,10 @@ export class PaymentInfosService {
     if (!paymentInfo) {
       throw new NotFoundException('Payment info not found');
     }
+    const paymentOrder = paymentInfo.payment.order;
+    if (!paymentOrder) {
+      throw new ConflictException('Payment info operations are only available for order payments');
+    }
 
     if (updatePaymentInfoDto.paymentForm) {
       const paymentForm = await this.paymentFormRepository.findOne({
@@ -92,7 +103,7 @@ export class PaymentInfosService {
         throw new NotFoundException('Payment form not found');
       }
 
-      if (paymentForm.store.id !== paymentInfo.payment.order.store.id) {
+      if (paymentForm.store.id !== paymentOrder.store.id) {
         throw new ConflictException('Payment form does not belong to this payment store');
       }
 
@@ -106,6 +117,9 @@ export class PaymentInfosService {
       });
       if (!payment) {
         throw new NotFoundException('Payment not found');
+      }
+      if (!payment.order) {
+        throw new ConflictException('Payment info operations are only available for order payments');
       }
 
       const expectedStoreId = paymentInfo.paymentForm.store.id;

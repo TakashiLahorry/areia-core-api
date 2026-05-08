@@ -1,15 +1,25 @@
+import { AccountsReceivable } from "@/accounts_receivable/entities/accounts_receivable.entity";
+import { AccountsReceivableInfo } from "@/accounts_receivable_info/entities/accounts_receivable_info.entity";
 import { Order } from "@/orders/entities/order.entity";
 import { PaymentInfo } from "@/payment-infos/entities/payment-info.entity";
-import { Column, Entity, JoinColumn, OneToMany, OneToOne, PrimaryGeneratedColumn } from "typeorm";
+import { Column, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryGeneratedColumn } from "typeorm";
 
 @Entity("payments")
 export class Payment {
     @PrimaryGeneratedColumn("uuid")
     id: string;
 
-    @OneToOne(() => Order, { cascade: true, onDelete: "CASCADE" })
+    @OneToOne(() => Order, { cascade: true, onDelete: "CASCADE", nullable: true })
     @JoinColumn({ name: "order_id" })
-    order: Order;
+    order: Order | null;
+
+    @ManyToOne(() => AccountsReceivable, { nullable: true, onDelete: "SET NULL" })
+    @JoinColumn({ name: "accounts_receivable_id" })
+    accountsReceivable: AccountsReceivable | null;
+
+    @ManyToOne(() => AccountsReceivableInfo, { nullable: true, onDelete: "SET NULL" })
+    @JoinColumn({ name: "accounts_receivable_info_id" })
+    accountsReceivableInfo: AccountsReceivableInfo | null;
 
     @Column({ type: "decimal", precision: 10, scale: 2 })
     totalPayable: number;

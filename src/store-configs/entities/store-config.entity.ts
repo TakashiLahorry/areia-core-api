@@ -12,6 +12,9 @@ export class StoreConfig {
     @JoinColumn({ name: "store_id" })
     store: Store;
 
+    @Column({ type: "varchar", length: 255, nullable: true })
+    pixKey: string;
+
     @Column({ type: "boolean", default: false })
     preferStoreDefaultCustomer: boolean;
 

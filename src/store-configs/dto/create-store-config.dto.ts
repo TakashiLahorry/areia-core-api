@@ -5,6 +5,10 @@ import { ThemeColorsDto } from "./theme-color.dto";
 
 export class CreateStoreConfigDto {
     @IsOptional()
+    @IsString()
+    pixKey?: string;
+
+    @IsOptional()
     @IsBoolean()
     preferStoreDefaultCustomer: boolean;
 

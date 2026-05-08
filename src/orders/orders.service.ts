@@ -1,3 +1,5 @@
+import { AccountsReceivable } from '@/accounts_receivable/entities/accounts_receivable.entity';
+import { AccountsReceivableInfo } from '@/accounts_receivable_info/entities/accounts_receivable_info.entity';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
@@ -6,6 +8,7 @@ import { Order } from './entities/order.entity';
 import { EntityManager, Repository } from 'typeorm';
 import { Store } from '@/stores/entities/store.entity';
 import { Customer } from '@/customers/entities/customer.entity';
+import { PaymentPlan } from '@/payment_plans/entities/payment_plan.entity';
 import { Product } from '@/products/entities/product.entity';
 import { ProductVariant } from '@/product-variants/entities/product-variant.entity';
 import { OrderItem } from '@/order-items/entities/order-item.entity';
@@ -77,6 +80,21 @@ export class OrdersService {
         customer = await customerRepo.save(newCustomer);
       }
 
+      let paymentPlan: PaymentPlan | null = null;
+      if (createOrderDto.paymentPlan) {
+        const foundPlan = await manager.getRepository(PaymentPlan).findOne({
+          where: { id: createOrderDto.paymentPlan },
+          relations: ['store'],
+        });
+        if (!foundPlan) {
+          throw new NotFoundException('Payment plan not found');
+        }
+        if (foundPlan.store.id !== store.id) {
+          throw new ConflictException('Payment plan does not belong to this store');
+        }
+        paymentPlan = foundPlan;
+      }
+
       const orderRepo = manager.getRepository(Order);
       const orderItemRepo = manager.getRepository(OrderItem);
       const productRepo = manager.getRepository(Product);
@@ -120,12 +138,16 @@ export class OrdersService {
       subtotal = Number(subtotal.toFixed(2));
       const discount = Number((createOrderDto.discount ?? 0).toFixed(2));
       const total = Number(Math.max(subtotal - discount, 0).toFixed(2));
-      const status = createOrderDto.status ?? OrderStatus.PENDING;
+      const shouldGenerateReceivables = Boolean(paymentPlan?.generateInstallments) && Number(paymentPlan?.quantityInstallments ?? 0) > 1;
+      const status = shouldGenerateReceivables
+        ? OrderStatus.FINALIZED
+        : (createOrderDto.status ?? OrderStatus.PENDING);
 
       const order = orderRepo.create({
         code,
         store,
         customer,
+        paymentPlan,
         status,
         channel: createOrderDto.channel,
         subtotal,
@@ -141,14 +163,37 @@ export class OrdersService {
 
       const savedItems = await orderItemRepo.save(orderItems);
 
-      if (status === OrderStatus.DELIVERED) {
+      let accountsReceivableResult: unknown = undefined;
+      if (shouldGenerateReceivables) {
+        const downPaymentAmount = paymentPlan?.requiresDownPayment ? Number(paymentPlan.downPayment ?? 0) : 0;
+        accountsReceivableResult = await this.createAccountsReceivableFromOrder(
+          savedOrder,
+          customer,
+          paymentPlan!,
+          Number(total),
+          Number(discount),
+          downPaymentAmount,
+          manager,
+        );
+      }
+
+      if (status === OrderStatus.DELIVERED || status === OrderStatus.FINALIZED) {
         await this.adjustStock(savedItems, 'decrease', manager);
       }
 
-      return orderRepo.findOne({
+      const createdOrder = await orderRepo.findOne({
         where: { id: savedOrder.id },
-        relations: ['customer', 'items', 'items.product', 'items.variant'],
+        relations: ['customer', 'paymentPlan', 'items', 'items.product', 'items.variant'],
       });
+
+      if (!createdOrder) {
+        throw new NotFoundException('Order not found after create');
+      }
+
+      return {
+        ...createdOrder,
+        accountsReceivable: accountsReceivableResult,
+      };
     });
   }
 
@@ -160,7 +205,7 @@ export class OrdersService {
 
     return this.orderRepository.find({
       where: { store: { id } },
-      relations: ['customer', 'items', 'items.product', 'items.variant'],
+      relations: ['customer', 'paymentPlan', 'items', 'items.product', 'items.variant'],
       order: { createdAt: 'DESC' },
     });
   }
@@ -168,7 +213,7 @@ export class OrdersService {
   async findOne(id: string) {
     const order = await this.orderRepository.findOne({
       where: { id },
-      relations: ['customer', 'store', 'items', 'items.product', 'items.variant'],
+      relations: ['customer', 'store', 'paymentPlan', 'items', 'items.product', 'items.variant'],
     });
     if (!order) {
       throw new NotFoundException('Order not found');
@@ -180,7 +225,7 @@ export class OrdersService {
   async findByCode(code: string) {
     const order = await this.orderRepository.findOne({
       where: { code },
-      relations: ['customer', 'store', 'items', 'items.product', 'items.variant'],
+      relations: ['customer', 'store', 'paymentPlan', 'items', 'items.product', 'items.variant'],
     });
     if (!order) {
       throw new NotFoundException('Order not found');
@@ -196,6 +241,10 @@ export class OrdersService {
     });
     if (!order) {
       throw new NotFoundException('Order not found');
+    }
+
+    if (order.status === OrderStatus.FINALIZED && updateOrderDto.status && updateOrderDto.status !== OrderStatus.FINALIZED) {
+      throw new ConflictException('Finalized orders cannot change status');
     }
 
     return this.orderRepository.manager.transaction(async manager => {
@@ -218,9 +267,30 @@ export class OrdersService {
         order.customer = customer;
       }
 
+      if (updateOrderDto.paymentPlan !== undefined) {
+        if (!updateOrderDto.paymentPlan) {
+          order.paymentPlan = null;
+        } else {
+          const paymentPlan = await manager.getRepository(PaymentPlan).findOne({
+            where: { id: updateOrderDto.paymentPlan },
+            relations: ['store'],
+          });
+
+          if (!paymentPlan) {
+            throw new NotFoundException('Payment plan not found');
+          }
+
+          if (paymentPlan.store.id !== order.store.id) {
+            throw new ConflictException('Payment plan does not belong to this store');
+          }
+
+          order.paymentPlan = paymentPlan;
+        }
+      }
+
       const nextStatus = updateOrderDto.status ?? order.status;
-      const wasDelivered = order.status === OrderStatus.DELIVERED;
-      const willBeDelivered = nextStatus === OrderStatus.DELIVERED;
+      const wasDelivered = order.status === OrderStatus.DELIVERED || order.status === OrderStatus.FINALIZED;
+      const willBeDelivered = nextStatus === OrderStatus.DELIVERED || nextStatus === OrderStatus.FINALIZED;
       const willBeCancelled = nextStatus === OrderStatus.CANCELLED;
 
       if (!wasDelivered && willBeDelivered) {
@@ -241,7 +311,7 @@ export class OrdersService {
 
       return orderRepo.findOne({
         where: { id: order.id },
-        relations: ['customer', 'store', 'items', 'items.product', 'items.variant'],
+        relations: ['customer', 'store', 'paymentPlan', 'items', 'items.product', 'items.variant'],
       });
     });
   }
@@ -255,7 +325,11 @@ export class OrdersService {
       throw new NotFoundException('Order not found');
     }
 
-    if (order.status === OrderStatus.DELIVERED || order.status === OrderStatus.CANCELLED) {
+    if (
+      order.status === OrderStatus.DELIVERED
+      || order.status === OrderStatus.FINALIZED
+      || order.status === OrderStatus.CANCELLED
+    ) {
       throw new ConflictException('Cannot change items from delivered or cancelled orders');
     }
 
@@ -347,7 +421,7 @@ export class OrdersService {
 
       return manager.getRepository(Order).findOne({
         where: { id: order.id },
-        relations: ['customer', 'store', 'items', 'items.product', 'items.variant'],
+        relations: ['customer', 'store', 'paymentPlan', 'items', 'items.product', 'items.variant'],
       });
     });
   }
@@ -364,7 +438,7 @@ export class OrdersService {
     return this.orderRepository.manager.transaction(async manager => {
       const orderRepo = manager.getRepository(Order);
 
-      if (order.status === OrderStatus.DELIVERED) {
+      if (order.status === OrderStatus.DELIVERED || order.status === OrderStatus.FINALIZED) {
         await this.adjustStock(order.items, 'increase', manager);
       }
 
@@ -435,6 +509,85 @@ export class OrdersService {
 
     await orderRepo.save(order);
   }
+
+  private async createAccountsReceivableFromOrder(
+    order: Order,
+    customer: Customer,
+    paymentPlan: PaymentPlan,
+    amount: number,
+    discount: number,
+    downPaymentAmount: number,
+    manager: EntityManager,
+  ) {
+    const accountsReceivableRepo = manager.getRepository(AccountsReceivable);
+    const accountsReceivableInfoRepo = manager.getRepository(AccountsReceivableInfo);
+
+    const existingAccount = await accountsReceivableRepo.findOne({
+      where: { order: { id: order.id } },
+      relations: ['store', 'order', 'customer', 'paymentPlan', 'accounts_receivable_info'],
+    });
+    if (existingAccount) {
+      return {
+        account: existingAccount,
+        installments: existingAccount.accounts_receivable_info ?? [],
+      };
+    }
+
+    const totalAmount = Number(Math.max(amount - downPaymentAmount, 0).toFixed(2));
+    const quantity = Number(paymentPlan.quantityInstallments ?? 1);
+    const interval = Number(paymentPlan.installmentInterval ?? 0);
+
+    const account = accountsReceivableRepo.create({
+      store: order.store,
+      order,
+      customer,
+      paymentPlan,
+      installments: quantity,
+      amount,
+      discount,
+      downPaymentAmount,
+      totalAmount,
+    });
+
+    const savedAccount = await accountsReceivableRepo.save(account);
+
+    const baseAmount = Number((totalAmount / quantity).toFixed(2));
+    const roundingDiff = Number((totalAmount - baseAmount * quantity).toFixed(2));
+    const now = new Date();
+
+    const installments: AccountsReceivableInfo[] = [];
+    for (let i = 1; i <= quantity; i++) {
+      const dueDate = new Date(now);
+      const daysToAdd = interval > 0 ? interval * i : 0;
+      dueDate.setDate(dueDate.getDate() + daysToAdd);
+
+      const installmentAmount = i === quantity
+        ? Number((baseAmount + roundingDiff).toFixed(2))
+        : baseAmount;
+
+      installments.push(
+        accountsReceivableInfoRepo.create({
+          accounts_receivable: savedAccount,
+          installment: i,
+          dueDate,
+          amount: installmentAmount,
+          penaltyFee: 0,
+          interestFee: 0,
+          totalAmount: installmentAmount,
+          status: 'pending',
+          paymentDate: null,
+        }),
+      );
+    }
+
+    const savedInstallments = await accountsReceivableInfoRepo.save(installments);
+
+    return {
+      account: savedAccount,
+      installments: savedInstallments,
+    };
+  }
+
 
   private async requireProductFromStore(productId: string, storeId: string, manager: EntityManager) {
     const product = await manager.getRepository(Product).findOne({

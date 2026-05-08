@@ -13,15 +13,6 @@ export class PaymentForm {
     @Column({ type: "varchar", length: 150 })
     name: string;
 
-    @Column({ type: "varchar", length: 150 })
-    type: string; // e.g., "credit_card", "debit_card", "paypal", etc.
-
-    @Column({ type: "boolean", default: false })
-    generateInstallments: boolean;
-
-    @Column({ type: "integer", nullable: true, default: 0 })
-    quantityInstallments: number;
-
     @Column({ type: "boolean", default: false })
     showInCheckout: boolean;
 

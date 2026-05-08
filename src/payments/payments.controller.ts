@@ -19,6 +19,18 @@ export class PaymentsController {
     };
   }
 
+  @Post('installments/:id/receive')
+  async receiveInstallment(@Param('id') id: string, @Body() createPaymentDto: CreatePaymentDto) {
+    const payment = await this.paymentsService.receiveInstallment(id, createPaymentDto);
+
+    return {
+      status: 'SUCCESS',
+      code: HttpStatus.CREATED,
+      message: 'Installment received successfully',
+      data: payment,
+    };
+  }
+
   @Get('all/:id')
   async findAll(@Param('id') id: string) {
     const payments = await this.paymentsService.findAll(id);

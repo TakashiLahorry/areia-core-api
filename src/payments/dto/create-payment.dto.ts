@@ -1,8 +1,12 @@
 import { CreatePaymentInfoDto } from "@/payment-infos/dto/create-payment-info.dto";
 import { Type } from "class-transformer";
-import { IsArray, IsEnum, IsNumber, IsOptional, ValidateNested } from "class-validator";
+import { IsArray, IsEnum, IsNumber, IsOptional, IsString, ValidateNested } from "class-validator";
 
 export class CreatePaymentDto {
+    @IsOptional()
+    @IsString()
+    accountsReceivableInfo?: string;
+
     @IsNumber()
     totalPayable: number;
 
