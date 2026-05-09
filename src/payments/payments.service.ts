@@ -8,6 +8,8 @@ import { ProductVariant } from '@/product-variants/entities/product-variant.enti
 import { Product } from '@/products/entities/product.entity';
 import { Store } from '@/stores/entities/store.entity';
 import { OrderStatus } from '@/types/enums/order.enum';
+import { PaymentFormType } from '@/types/enums/payment-form';
+import { MercadopagoService } from '@/gateways/mercadopago/mercadopago.service';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { CreatePaymentDto } from './dto/create-payment.dto';
@@ -32,6 +34,7 @@ export class PaymentsService {
 
     @InjectRepository(Store)
     private readonly storeRepository: Repository<Store>,
+    private readonly mercadopagoService: MercadopagoService,
   ) { }
 
   async create(orderId: string, createPaymentDto: CreatePaymentDto) {
@@ -61,7 +64,11 @@ export class PaymentsService {
       throw new ConflictException('Payment must include at least one payment info');
     }
 
-    return this.paymentRepository.manager.transaction(async manager => {
+    const mercadopagoEnabledForStore = await this.isMercadoPagoEnabledForStore(
+      order.store.id,
+    );
+
+    const transactionResult = await this.paymentRepository.manager.transaction(async manager => {
       const paymentRepo = manager.getRepository(Payment);
       const paymentInfoRepo = manager.getRepository(PaymentInfo);
       const orderRepo = manager.getRepository(Order);
@@ -105,14 +112,18 @@ export class PaymentsService {
         await paymentInfoRepo.save(paymentInfos);
       }
 
-      if (order.status !== OrderStatus.DELIVERED) {
+      const pixInfo = this.findPixPaymentInfo(paymentInfos);
+      const shouldCreateGatewayPixPayment =
+        Boolean(pixInfo) && mercadopagoEnabledForStore;
+
+      if (!shouldCreateGatewayPixPayment && order.status !== OrderStatus.FINALIZED) {
         await this.adjustStock(order.items, 'decrease', manager);
-        order.status = OrderStatus.DELIVERED;
+        order.status = OrderStatus.FINALIZED;
         order.updatedAt = new Date();
         await orderRepo.save(order);
       }
 
-      return paymentRepo.findOne({
+      const resultPayment = await paymentRepo.findOne({
         where: { id: savedPayment.id },
         relations: [
           'order',
@@ -123,7 +134,47 @@ export class PaymentsService {
           'paymentInfos.paymentForm',
         ],
       });
+
+      if (!resultPayment) {
+        throw new NotFoundException('Payment not found after create');
+      }
+
+      if (!shouldCreateGatewayPixPayment) {
+        return {
+          payment: resultPayment,
+          pixRequest: null,
+        };
+      }
+
+      if (!pixInfo) {
+        throw new ConflictException('PIX payment info not found');
+      }
+
+      return {
+        payment: resultPayment,
+        pixRequest: {
+          paymentId: resultPayment.id,
+          storeId: order.store.id,
+          amount: Number(pixInfo.amount),
+          payerEmail: order.customer?.email ?? null,
+          description: `Pagamento do pedido ${order.code || order.id}`,
+          orderId: order.id,
+        },
+      };
     });
+
+    if (!transactionResult.pixRequest) {
+      return transactionResult.payment;
+    }
+
+    const pixPayment = await this.mercadopagoService.createPixPayment(
+      transactionResult.pixRequest,
+    );
+
+    return {
+      ...transactionResult.payment,
+      pix: pixPayment,
+    };
   }
 
   async receiveInstallment(installmentId: string, createPaymentDto: CreatePaymentDto) {
@@ -261,6 +312,109 @@ export class PaymentsService {
     return this.paymentRepository.remove(payment);
   }
 
+  async cancelPixPayment(id: string) {
+    const payment = await this.paymentRepository.findOne({
+      where: { id },
+      relations: ['order', 'order.store', 'accountsReceivable', 'accountsReceivable.store'],
+    });
+
+    if (!payment) {
+      throw new NotFoundException('Payment not found');
+    }
+
+    const storeId =
+      payment.order?.store?.id ?? payment.accountsReceivable?.store?.id ?? null;
+
+    if (!storeId) {
+      throw new NotFoundException('Payment store not found');
+    }
+
+    return this.mercadopagoService.cancelPixPayment({
+      localPaymentId: payment.id,
+      storeId,
+    });
+  }
+
+  async regeneratePixPayment(id: string) {
+    const payment = await this.paymentRepository.findOne({
+      where: { id },
+      relations: [
+        'order',
+        'order.store',
+        'order.customer',
+        'accountsReceivable',
+        'accountsReceivable.store',
+        'accountsReceivable.order',
+        'accountsReceivable.customer',
+        'accountsReceivableInfo',
+        'paymentInfos',
+        'paymentInfos.paymentForm',
+      ],
+    });
+
+    if (!payment) {
+      throw new NotFoundException('Payment not found');
+    }
+
+    const pixInfo = this.findPixPaymentInfo(payment.paymentInfos ?? []);
+    if (!pixInfo) {
+      throw new ConflictException('Payment does not contain PIX payment form');
+    }
+
+    if (payment.gatewayStatus === 'approved') {
+      throw new ConflictException(
+        'Approved PIX payment cannot be regenerated',
+      );
+    }
+
+    const storeId =
+      payment.order?.store?.id ?? payment.accountsReceivable?.store?.id ?? null;
+    if (!storeId) {
+      throw new NotFoundException('Payment store not found');
+    }
+
+    if (payment.gatewayPaymentId && payment.gatewayStatus !== 'cancelled') {
+      await this.mercadopagoService.cancelPixPayment({
+        localPaymentId: payment.id,
+        storeId,
+      });
+    }
+
+    const pixPayment = await this.mercadopagoService.createPixPayment({
+      paymentId: payment.id,
+      storeId,
+      amount: Number(pixInfo.amount),
+      payerEmail:
+        payment.order?.customer?.email ??
+        payment.accountsReceivable?.customer?.email ??
+        null,
+      description: payment.order
+        ? `Pagamento do pedido ${payment.order.code || payment.order.id}`
+        : `Recebimento da parcela ${payment.accountsReceivableInfo?.installment ?? '-'}/${payment.accountsReceivable?.installments ?? '-'}`,
+      orderId:
+        payment.order?.id ?? payment.accountsReceivable?.order?.id ?? null,
+      installmentId: payment.accountsReceivableInfo?.id ?? null,
+    });
+
+    const refreshedPayment = await this.paymentRepository.findOne({
+      where: { id: payment.id },
+      relations: [
+        'order',
+        'order.customer',
+        'accountsReceivable',
+        'accountsReceivable.customer',
+        'accountsReceivableInfo',
+        'paymentInfos',
+        'paymentInfos.paymentForm',
+      ],
+    });
+
+    return {
+      ...refreshedPayment,
+      pix: pixPayment,
+    };
+  }
+
   private async createAccountsReceivablePayment(createPaymentDto: CreatePaymentDto, fallbackInstallmentId?: string) {
     const installmentId = createPaymentDto.accountsReceivableInfo ?? fallbackInstallmentId;
     if (!installmentId) {
@@ -290,7 +444,11 @@ export class PaymentsService {
       throw new ConflictException('Payment must include at least one payment info');
     }
 
-    return this.paymentRepository.manager.transaction(async manager => {
+    const mercadopagoEnabledForStore = await this.isMercadoPagoEnabledForStore(
+      installment.accounts_receivable.store.id,
+    );
+
+    const transactionResult = await this.paymentRepository.manager.transaction(async manager => {
       const paymentRepo = manager.getRepository(Payment);
       const paymentInfoRepo = manager.getRepository(PaymentInfo);
       const installmentRepo = manager.getRepository(AccountsReceivableInfo);
@@ -344,11 +502,7 @@ export class PaymentsService {
         await paymentInfoRepo.save(paymentInfos);
       }
 
-      installment.status = 'paid';
-      installment.paymentDate = new Date();
-      await installmentRepo.save(installment);
-
-      return paymentRepo.findOne({
+      const resultPayment = await paymentRepo.findOne({
         where: { id: savedPayment.id },
         relations: [
           'order',
@@ -360,7 +514,78 @@ export class PaymentsService {
           'paymentInfos.paymentForm',
         ],
       });
+
+      if (!resultPayment) {
+        throw new NotFoundException('Payment not found after create');
+      }
+
+      const pixInfo = this.findPixPaymentInfo(paymentInfos);
+      const shouldCreateGatewayPixPayment =
+        Boolean(pixInfo) && mercadopagoEnabledForStore;
+      if (shouldCreateGatewayPixPayment) {
+        if (!pixInfo) {
+          throw new ConflictException('PIX payment info not found');
+        }
+
+        return {
+          payment: resultPayment,
+          pixRequest: {
+            paymentId: resultPayment.id,
+            storeId: installment.accounts_receivable.store.id,
+            amount: Number(pixInfo.amount),
+            payerEmail: account.customer?.email ?? null,
+            description: `Recebimento da parcela ${installment.installment}/${account.installments}`,
+            installmentId: installment.id,
+            orderId: account.order?.id ?? null,
+          },
+        };
+      }
+
+      installment.status = 'paid';
+      installment.paymentDate = new Date();
+      await installmentRepo.save(installment);
+
+      return {
+        payment: resultPayment,
+        pixRequest: null,
+      };
     });
+
+    if (!transactionResult.pixRequest) {
+      return transactionResult.payment;
+    }
+
+    const pixPayment = await this.mercadopagoService.createPixPayment(
+      transactionResult.pixRequest,
+    );
+
+    return {
+      ...transactionResult.payment,
+      pix: pixPayment,
+    };
+  }
+
+  private findPixPaymentInfo(paymentInfos: PaymentInfo[]) {
+    return paymentInfos.find((info) =>
+      this.isPixPaymentFormType(info.paymentForm?.type),
+    );
+  }
+
+  private isPixPaymentFormType(type?: PaymentFormType | null) {
+    return type === PaymentFormType.PIX;
+  }
+
+  private async isMercadoPagoEnabledForStore(storeId: string) {
+    const store = await this.storeRepository.findOne({
+      where: { id: storeId },
+      relations: ['tenant', 'tenant.license'],
+    });
+
+    if (!store) {
+      throw new NotFoundException('Store not found');
+    }
+
+    return store.tenant?.license?.features?.mercadopago ?? true;
   }
 
   private async adjustStock(items: OrderItem[], action: 'decrease' | 'increase', manager: EntityManager) {

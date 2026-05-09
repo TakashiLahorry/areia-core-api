@@ -22,6 +22,8 @@ import { LicenseModule } from './license/license.module';
 import { AccountsReceivableModule } from './accounts_receivable/accounts_receivable.module';
 import { AccountsReceivableInfoModule } from './accounts_receivable_info/accounts_receivable_info.module';
 import { PaymentPlansModule } from './payment_plans/payment_plans.module';
+import { MercadopagoModule } from './gateways/mercadopago/mercadopago.module';
+import { RealtimeModule } from './realtime/realtime.module';
 
 @Module({
   imports: [
@@ -50,6 +52,8 @@ import { PaymentPlansModule } from './payment_plans/payment_plans.module';
     AccountsReceivableModule,
     AccountsReceivableInfoModule,
     PaymentPlansModule,
+    MercadopagoModule,
+    RealtimeModule,
   ],
 
   controllers: [AppController],

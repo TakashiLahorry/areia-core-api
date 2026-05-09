@@ -7,10 +7,10 @@ export class PaymentInfo {
     @PrimaryGeneratedColumn("uuid")
     id: string;
 
-    @ManyToOne(() => Payment, (payment) => payment.paymentInfos)
+    @ManyToOne(() => Payment, (payment) => payment.paymentInfos, { onDelete: "CASCADE" })
     payment: Payment;
 
-    @ManyToOne(() => PaymentForm)
+    @ManyToOne(() => PaymentForm, { onDelete: "CASCADE" })
     paymentForm: PaymentForm;
 
     @Column({ type: "decimal", precision: 10, scale: 2 })

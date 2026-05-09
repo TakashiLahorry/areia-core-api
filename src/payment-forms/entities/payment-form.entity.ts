@@ -1,4 +1,5 @@
 import { Store } from "@/stores/entities/store.entity";
+import { PaymentFormType } from "@/types/enums/payment-form";
 import { Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from "typeorm";
 
 @Entity("payment_forms")
@@ -9,6 +10,9 @@ export class PaymentForm {
     @ManyToOne(() => Store, { cascade: true, onDelete: "CASCADE" })
     @JoinColumn({ name: "store_id" })
     store: Store;
+
+    @Column({ type: "enum", enum: PaymentFormType })
+    type: PaymentFormType;
 
     @Column({ type: "varchar", length: 150 })
     name: string;

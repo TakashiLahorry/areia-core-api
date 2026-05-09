@@ -36,6 +36,21 @@ export class Payment {
     @Column({ type: "decimal", precision: 10, scale: 2, default: 0 })
     change: number;
 
+    @Column({ type: "varchar", length: 50, nullable: true })
+    gatewayProvider: string | null;
+
+    @Column({ type: "varchar", length: 100, nullable: true })
+    gatewayPaymentId: string | null;
+
+    @Column({ type: "text", nullable: true })
+    gatewayExternalReference: string | null;
+
+    @Column({ type: "varchar", length: 50, nullable: true })
+    gatewayStatus: string | null;
+
+    @Column({ type: "timestamp with time zone", nullable: true })
+    gatewayPaidAt: Date | null;
+
     @OneToMany(() => PaymentInfo, (paymentInfo) => paymentInfo.payment)
     paymentInfos: PaymentInfo[];
 

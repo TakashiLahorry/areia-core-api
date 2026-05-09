@@ -41,4 +41,10 @@ export class StoreConfig {
 
     @Column({ type: 'jsonb', nullable: true })
     themeColors: ThemeColors;
+
+    @Column({ type: "text", nullable: true })
+    mpAccessToken: string;
+
+    @Column({ type: "text", nullable: true })
+    mpPublicKey: string;
 }

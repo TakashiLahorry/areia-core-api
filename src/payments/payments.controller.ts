@@ -67,6 +67,30 @@ export class PaymentsController {
     };
   }
 
+  @Post(':id/pix/cancel')
+  async cancelPix(@Param('id') id: string) {
+    const payment = await this.paymentsService.cancelPixPayment(id);
+
+    return {
+      status: 'SUCCESS',
+      code: HttpStatus.OK,
+      message: 'PIX payment cancelled successfully',
+      data: payment,
+    };
+  }
+
+  @Post(':id/pix/regenerate')
+  async regeneratePix(@Param('id') id: string) {
+    const payment = await this.paymentsService.regeneratePixPayment(id);
+
+    return {
+      status: 'SUCCESS',
+      code: HttpStatus.OK,
+      message: 'PIX payment regenerated successfully',
+      data: payment,
+    };
+  }
+
   @Delete(':id')
   async remove(@Param('id') id: string) {
     await this.paymentsService.remove(id);

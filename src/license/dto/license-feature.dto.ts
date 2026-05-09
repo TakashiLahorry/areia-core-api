@@ -8,4 +8,8 @@ export class LicenseFeatureDto {
     @IsOptional()
     @IsBoolean()
     whatsapp?: boolean;
+
+    @IsOptional()
+    @IsBoolean()
+    mercadopago?: boolean;
 }

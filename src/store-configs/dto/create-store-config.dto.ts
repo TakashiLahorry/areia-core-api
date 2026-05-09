@@ -44,4 +44,12 @@ export class CreateStoreConfigDto {
     @IsOptional()
     @IsNumber()
     fine?: number;
+
+    @IsOptional()
+    @IsString()
+    mpAccessToken?: string;
+
+    @IsOptional()
+    @IsString()
+    mpPublicKey?: string;
 }

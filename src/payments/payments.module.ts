@@ -11,9 +11,11 @@ import { Product } from '@/products/entities/product.entity';
 import { ProductVariant } from '@/product-variants/entities/product-variant.entity';
 import { AccountsReceivable } from '@/accounts_receivable/entities/accounts_receivable.entity';
 import { AccountsReceivableInfo } from '@/accounts_receivable_info/entities/accounts_receivable_info.entity';
+import { MercadopagoModule } from '@/gateways/mercadopago/mercadopago.module';
 
 @Module({
   imports: [
+    MercadopagoModule,
     TypeOrmModule.forFeature([
       Payment,
       Order,
