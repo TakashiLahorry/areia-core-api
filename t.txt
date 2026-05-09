@@ -1,0 +1,41 @@
+O que ficou pronto
+No areia-core-api, criei uma camada de realtime reutilizável:
+
+src/realtime/realtime.gateway.ts
+src/realtime/realtime.service.ts
+src/realtime/realtime.module.ts
+O gateway usa namespace payments e eventos:
+
+cliente -> servidor: pix:watch / pix:unwatch (assina/desassina por paymentId)
+servidor -> cliente: pix:status (status atualizado do pagamento PIX)
+Integrei essa camada no fluxo Mercado Pago:
+
+src/gateways/mercadopago/mercadopago.module.ts importa RealtimeModule
+src/gateways/mercadopago/mercadopago.service.ts agora emite pix:status ao processar webhook e também no cancelamento
+No app.module.ts, registrei RealtimeModule para deixar a estrutura pronta para outros usos além de PIX.
+
+No areia-core-app:
+
+adicionei src/service/pix-realtime.service.ts com cliente Socket.IO e helpers de assinatura.
+atualizei src/hooks/use-admin-payment.ts para:
+iniciar watch websocket ao criar PIX
+retomar watch ao reabrir contexto salvo
+reiniciar watch ao regenerar PIX
+encerrar socket em cleanup/fechamento
+usar polling apenas como fallback de reconexão/erro de socket
+Dependências adicionadas
+API:
+@nestjs/websockets
+@nestjs/platform-socket.io
+socket.io
+APP:
+socket.io-client
+Build/validação
+areia-core-api: npm run build ✅
+areia-core-app: npm run build ✅
+Observações de uso
+O app resolve websocket via:
+VITE_WS_URL (se definido), senão deriva de VITE_API_URL trocando protocolo para ws/wss.
+Namespace esperado no backend: /payments.
+A estrutura de rooms (pix-payment:<paymentId>) já deixa a base pronta para expandir realtime para outros domínios depois.
+Se quiser, no próximo passo eu já deixo uma camada genérica de eventos (ex.: pedidos, estoque, notificações admin) reaproveitando essa mesma infraestrutura de realtime.
