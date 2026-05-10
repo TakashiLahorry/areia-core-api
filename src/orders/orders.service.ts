@@ -12,10 +12,11 @@ import { PaymentPlan } from '@/payment_plans/entities/payment_plan.entity';
 import { Product } from '@/products/entities/product.entity';
 import { ProductVariant } from '@/product-variants/entities/product-variant.entity';
 import { OrderItem } from '@/order-items/entities/order-item.entity';
-import { OrderStatus } from '@/types/enums/order.enum';
+import { OrderChannel, OrderStatus } from '@/types/enums/order.enum';
 import { generateUniqueOrderCode } from '@/util/base.util';
 import { ManageOrderItemsDto } from './dto/manage-order-items.dto';
 import { assertSufficientStockForOrder, productValidatesStock } from '@/util/product-stock.util';
+import { applyCategoryPromoToUnitPrice } from '@/util/category-promo-price.util';
 
 @Injectable()
 export class OrdersService {
@@ -106,7 +107,10 @@ export class OrdersService {
       let subtotal = 0;
 
       for (const item of createOrderDto.items) {
-        const product = await productRepo.findOne({ where: { id: item.product }, relations: ['store'] });
+        const product = await productRepo.findOne({
+          where: { id: item.product },
+          relations: ['store', 'category'],
+        });
         if (!product || product.store.id !== store.id) {
           throw new NotFoundException(`Product not found: ${item.product}`);
         }
@@ -115,11 +119,17 @@ export class OrdersService {
         let unitPrice = Number(product.price);
 
         if (item.variant) {
-          variant = await variantRepo.findOne({ where: { id: item.variant }, relations: ['product'] });
+          variant = await variantRepo.findOne({
+            where: { id: item.variant },
+            relations: ['product', 'product.category'],
+          });
           if (!variant || variant.product.id !== product.id) {
             throw new NotFoundException(`Variant not found for product: ${item.variant}`);
           }
           unitPrice = Number(variant.price);
+          unitPrice = applyCategoryPromoToUnitPrice(unitPrice, variant.product);
+        } else {
+          unitPrice = applyCategoryPromoToUnitPrice(unitPrice, product);
         }
 
         assertSufficientStockForOrder(product, variant, item.quantity);
@@ -140,7 +150,13 @@ export class OrdersService {
 
       subtotal = Number(subtotal.toFixed(2));
       const discount = Number((createOrderDto.discount ?? 0).toFixed(2));
-      const total = Number(Math.max(subtotal - discount, 0).toFixed(2));
+      const deliveryFee =
+        createOrderDto.channel === OrderChannel.ONLINE
+          ? Number((store.deliveryFee ?? 0).toFixed(2))
+          : 0;
+      const total = Number(
+        (Math.max(subtotal - discount, 0) + deliveryFee).toFixed(2),
+      );
       const shouldGenerateReceivables = Boolean(paymentPlan?.generateInstallments) && Number(paymentPlan?.quantityInstallments ?? 0) > 1;
       const status = shouldGenerateReceivables
         ? OrderStatus.FINALIZED
@@ -155,6 +171,7 @@ export class OrdersService {
         channel: createOrderDto.channel,
         subtotal,
         discount,
+        deliveryFee,
         total,
       });
 
@@ -307,7 +324,12 @@ export class OrdersService {
       order.status = nextStatus;
       order.channel = updateOrderDto.channel ?? order.channel;
       order.discount = Number((updateOrderDto.discount ?? order.discount ?? 0));
-      order.total = Number(Math.max(Number(order.subtotal) - Number(order.discount), 0));
+      const fee = Number(order.deliveryFee ?? 0);
+      order.total = Number(
+        (Math.max(Number(order.subtotal) - Number(order.discount), 0) + fee).toFixed(
+          2,
+        ),
+      );
       order.updatedAt = new Date();
 
       await orderRepo.save(order);
@@ -379,7 +401,11 @@ export class OrdersService {
           }
 
           const quantity = payload.quantity ?? item.quantity;
-          const unitPrice = Number((variant ? variant.price : product.price));
+          let unitPrice = Number(variant ? variant.price : product.price);
+          unitPrice = applyCategoryPromoToUnitPrice(
+            unitPrice,
+            variant ? variant.product : product,
+          );
           const total = Number((unitPrice * quantity).toFixed(2));
 
           assertSufficientStockForOrder(product, variant ?? undefined, quantity);
@@ -406,7 +432,8 @@ export class OrdersService {
             variant = await this.requireVariantFromProduct(payload.variant, product.id, manager);
           }
 
-          const unitPrice = Number((variant ? variant.price : product.price));
+          let unitPrice = Number(variant ? variant.price : product.price);
+          unitPrice = applyCategoryPromoToUnitPrice(unitPrice, variant ? variant.product : product);
           const total = Number((unitPrice * payload.quantity).toFixed(2));
 
           assertSufficientStockForOrder(product, variant, payload.quantity);
@@ -514,7 +541,10 @@ export class OrdersService {
     );
 
     order.subtotal = subtotal;
-    order.total = Number(Math.max(subtotal - Number(order.discount ?? 0), 0).toFixed(2));
+    const fee = Number(order.deliveryFee ?? 0);
+    order.total = Number(
+      (Math.max(subtotal - Number(order.discount ?? 0), 0) + fee).toFixed(2),
+    );
     order.updatedAt = new Date();
 
     await orderRepo.save(order);
@@ -602,7 +632,7 @@ export class OrdersService {
   private async requireProductFromStore(productId: string, storeId: string, manager: EntityManager) {
     const product = await manager.getRepository(Product).findOne({
       where: { id: productId },
-      relations: ['store'],
+      relations: ['store', 'category'],
     });
 
     if (!product || product.store.id !== storeId) {
@@ -615,7 +645,7 @@ export class OrdersService {
   private async requireVariantFromProduct(variantId: string, productId: string, manager: EntityManager) {
     const variant = await manager.getRepository(ProductVariant).findOne({
       where: { id: variantId },
-      relations: ['product'],
+      relations: ['product', 'product.category'],
     });
 
     if (!variant || variant.product.id !== productId) {

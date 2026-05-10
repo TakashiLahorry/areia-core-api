@@ -43,6 +43,15 @@ export class Order {
     @Column({ type: "decimal", precision: 10, scale: 2 })
     total: number;
 
+    @Column({
+        name: "delivery_fee",
+        type: "decimal",
+        precision: 10,
+        scale: 2,
+        default: 0,
+    })
+    deliveryFee: number;
+
     @OneToMany(() => OrderItem, items => items.order)
     items: OrderItem[];
 

@@ -1,14 +1,17 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, HttpStatus, UseGuards } from '@nestjs/common';
 import { TenantsService } from './tenants.service';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
+import { LicenseCoreServiceGuard } from '@/auth/guards/license-core-service.guard';
 import { Public } from '@/auth/decorators/public.decorator';
 
 @Controller('tenants')
 export class TenantsController {
   constructor(private readonly tenantsService: TenantsService) { }
 
+  /** @Public + guard: evita JWT global, mas exige LICENSE_CORE_SERVICE_SECRET (license-api). */
   @Public()
+  @UseGuards(LicenseCoreServiceGuard)
   @Post()
   async create(@Body() createTenantDto: CreateTenantDto) {
     const tenant = await this.tenantsService.create(createTenantDto);
@@ -46,6 +49,7 @@ export class TenantsController {
   }
 
   @Public()
+  @UseGuards(LicenseCoreServiceGuard)
   @Patch(':id')
   async update(@Param('id') id: string, @Body() updateTenantDto: UpdateTenantDto) {
     const tenant = await this.tenantsService.update(id, updateTenantDto);
@@ -59,6 +63,7 @@ export class TenantsController {
   }
 
   @Public()
+  @UseGuards(LicenseCoreServiceGuard)
   @Patch('document/:document')
   async updateByDocument(@Param('document') document: string, @Body() updateTenantDto: UpdateTenantDto) {
     const tenant = await this.tenantsService.updateByDocument(document, updateTenantDto);

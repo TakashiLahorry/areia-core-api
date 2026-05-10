@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import { AccountsReceivableService } from './accounts_receivable.service';
 import { CreateAccountsReceivableDto } from './dto/create-accounts_receivable.dto';
 import { UpdateAccountsReceivableDto } from './dto/update-accounts_receivable.dto';
+import { RescheduleInstallmentsDto } from './dto/reschedule-installments.dto';
 
 @Controller('accounts-receivable')
 export class AccountsReceivableController {
@@ -29,6 +30,22 @@ export class AccountsReceivableController {
       code: HttpStatus.OK,
       message: "Accounts receivable retrieved successfully",
       data: accounts,
+    };
+  }
+
+  @Post(':id/reschedule-installments')
+  async rescheduleInstallments(
+    @Param('id') id: string,
+    @Body() body: RescheduleInstallmentsDto,
+  ) {
+    const result =
+      await this.accountsReceivableService.reschedulePendingInstallments(id, body);
+
+    return {
+      status: "SUCCESS",
+      code: HttpStatus.OK,
+      message: "Installments rescheduled successfully",
+      data: result,
     };
   }
 

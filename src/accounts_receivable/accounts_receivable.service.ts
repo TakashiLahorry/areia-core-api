@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { CreateAccountsReceivableDto } from './dto/create-accounts_receivable.dto';
 import { UpdateAccountsReceivableDto } from './dto/update-accounts_receivable.dto';
+import { RescheduleInstallmentsDto } from './dto/reschedule-installments.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { AccountsReceivable } from './entities/accounts_receivable.entity';
@@ -25,6 +26,11 @@ export interface CreateAccountsReceivableResult {
 export interface PaymentBookletPdfResult {
   buffer: Buffer;
   filename: string;
+}
+
+export interface RescheduleInstallmentsResult {
+  account: AccountsReceivable;
+  paymentBookletPdfBase64?: string;
 }
 
 @Injectable()
@@ -248,12 +254,156 @@ export class AccountsReceivableService {
   async remove(id: string) {
     const account = await this.accountsReceivableRepository.findOne({
       where: { id },
+      relations: ['accounts_receivable_info'],
     });
     if (!account) {
       throw new NotFoundException('Accounts receivable not found');
     }
 
+    const infos = account.accounts_receivable_info ?? [];
+    if (infos.some((i) => i.status === 'paid')) {
+      throw new ConflictException(
+        'Cannot delete accounts receivable that has paid installments',
+      );
+    }
+
     return this.accountsReceivableRepository.remove(account);
+  }
+
+  /**
+   * Recria apenas parcelas em aberto (pending/overdue) a partir da nova data do 1º vencimento.
+   * Parcelas já pagas permanecem inalteradas (valores e status).
+   */
+  async reschedulePendingInstallments(
+    id: string,
+    dto: RescheduleInstallmentsDto,
+  ): Promise<RescheduleInstallmentsResult> {
+    return this.accountsReceivableRepository.manager.transaction(async manager => {
+      const accountRepo = manager.getRepository(AccountsReceivable);
+      const infoRepo = manager.getRepository(AccountsReceivableInfo);
+
+      const account = await accountRepo.findOne({
+        where: { id },
+        relations: [
+          'store',
+          'order',
+          'customer',
+          'paymentPlan',
+          'accounts_receivable_info',
+        ],
+      });
+
+      if (!account) {
+        throw new NotFoundException('Accounts receivable not found');
+      }
+
+      const paymentPlan = account.paymentPlan;
+      const shouldGenerate =
+        Boolean(paymentPlan?.generateInstallments) &&
+        Number(paymentPlan?.quantityInstallments ?? 0) > 1;
+
+      if (!shouldGenerate || !paymentPlan) {
+        throw new ConflictException(
+          'This account does not use installment carnê generation',
+        );
+      }
+
+      const allInfos = [...(account.accounts_receivable_info ?? [])];
+      const paid = allInfos.filter((i) => i.status === 'paid');
+      const pending = allInfos.filter((i) => i.status !== 'paid');
+
+      if (pending.length === 0) {
+        throw new ConflictException('There are no open installments to reschedule');
+      }
+
+      const sortedPending = [...pending].sort(
+        (a, b) => Number(a.installment) - Number(b.installment),
+      );
+      const quantity = sortedPending.length;
+      const totalPendingAmount = Number(
+        sortedPending
+          .reduce((s, row) => s + Number(row.amount ?? row.totalAmount ?? 0), 0)
+          .toFixed(2),
+      );
+
+      const perInstallmentAmount = Number(
+        (totalPendingAmount / quantity).toFixed(2),
+      );
+      const roundingDiff = Number(
+        (totalPendingAmount - perInstallmentAmount * quantity).toFixed(2),
+      );
+
+      const installmentInterval = Number(paymentPlan.installmentInterval ?? 0);
+
+      let anchor = new Date(`${dto.firstDueDate}T12:00:00`);
+      if (Number.isNaN(anchor.getTime())) {
+        throw new ConflictException('Invalid firstDueDate');
+      }
+
+      for (const row of sortedPending) {
+        await infoRepo.remove(row);
+      }
+
+      const newRows: AccountsReceivableInfo[] = [];
+      for (let i = 0; i < quantity; i++) {
+        const dueDate = new Date(anchor);
+        const offsetDays =
+          installmentInterval > 0 ? installmentInterval * i : 0;
+        dueDate.setDate(dueDate.getDate() + offsetDays);
+
+        const amount =
+          i === quantity - 1
+            ? Number((perInstallmentAmount + roundingDiff).toFixed(2))
+            : perInstallmentAmount;
+
+        const installmentNum = sortedPending[i].installment;
+
+        newRows.push(
+          infoRepo.create({
+            accounts_receivable: account,
+            installment: installmentNum,
+            dueDate,
+            amount,
+            penaltyFee: 0,
+            interestFee: 0,
+            totalAmount: amount,
+            status: 'pending',
+            paymentDate: null,
+          }),
+        );
+      }
+
+      const savedPending = await infoRepo.save(newRows);
+
+      let paymentBookletPdfBase64: string | undefined;
+      if (paymentPlan.printsPaymentBooklet) {
+        const merged = [...paid, ...savedPending].sort(
+          (a, b) => Number(a.installment) - Number(b.installment),
+        );
+        const bookletBuffer = await this.buildBookletPdf(account, merged);
+        paymentBookletPdfBase64 = bookletBuffer.toString('base64');
+      }
+
+      const refreshed = await accountRepo.findOne({
+        where: { id: account.id },
+        relations: [
+          'store',
+          'order',
+          'customer',
+          'paymentPlan',
+          'accounts_receivable_info',
+        ],
+      });
+
+      if (!refreshed) {
+        throw new NotFoundException('Accounts receivable not found after reschedule');
+      }
+
+      return {
+        account: refreshed,
+        paymentBookletPdfBase64,
+      };
+    });
   }
 
   async getPaymentBookletPdf(id: string): Promise<PaymentBookletPdfResult> {
@@ -618,6 +768,11 @@ export class AccountsReceivableService {
             color: #92400e;
           }
 
+          .status-badge.paid {
+            background: #166534;
+            color: #dcfce7;
+          }
+
           .info {
             padding: 12px 14px;
             border-right: 1px dashed #cbd5e1;
@@ -733,7 +888,6 @@ export class AccountsReceivableService {
           <section class="header">
             <div>
               <div class="brand">
-                <div class="logo-dot"></div>
                 <div>
                   <h1 class="brand-name">${this.escapeHtml(storeName)}</h1>
                   <p class="brand-sub">${this.escapeHtml(storeSubtitle)}</p>
@@ -779,6 +933,7 @@ export class AccountsReceivableService {
     account: AccountsReceivable,
     installment: AccountsReceivableInfo,
   ) {
+    const installmentStatus = installment.status || 'pending';
     const installmentAmount = Number(installment.amount ?? 0);
     const installmentNumber = Number(installment.installment ?? 0);
     const totalInstallments = Number(account.installments ?? 0);
@@ -806,8 +961,8 @@ export class AccountsReceivableService {
             de ${totalInstallments}
           </p>
   
-          <span class="status-badge pending">
-            Pendente
+          <span class="status-badge ${installmentStatus}">
+            ${installmentStatus === 'paid' ? 'Paga' : 'Pendente'}
           </span>
         </div>
   
