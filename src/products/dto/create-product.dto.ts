@@ -51,6 +51,14 @@ export class CreateProductDto {
     active?: boolean;
 
     @IsOptional()
+    @IsBoolean()
+    showPriceInCatalog?: boolean;
+
+    @IsOptional()
+    @IsBoolean()
+    validateStock?: boolean;
+
+    @IsOptional()
     @IsString()
     imageUrl?: string;
 

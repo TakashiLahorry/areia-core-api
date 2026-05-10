@@ -1,10 +1,12 @@
 import { Body, Controller, Get, HttpStatus, Post, Query } from '@nestjs/common';
 import { MercadopagoService } from '../mercadopago.service';
+import { Public } from '@/auth/decorators/public.decorator';
 
 @Controller('webhook')
 export class WebhookController {
   constructor(private readonly mercadopagoService: MercadopagoService) {}
 
+  @Public()
   @Get('mercadopago')
   async challenge(@Query() query: Record<string, unknown>) {
     const result = await this.mercadopagoService.handleWebhook({
@@ -20,6 +22,7 @@ export class WebhookController {
     };
   }
 
+  @Public()
   @Post('mercadopago')
   async handle(
     @Query() query: Record<string, unknown>,

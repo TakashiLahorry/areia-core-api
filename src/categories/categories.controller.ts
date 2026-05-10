@@ -2,6 +2,7 @@ import { Controller, Get, Post, Body, Patch, Param, Delete, HttpStatus } from '@
 import { CategoriesService } from './categories.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
+import { Public } from '@/auth/decorators/public.decorator';
 
 @Controller('categories')
 export class CategoriesController {
@@ -19,6 +20,7 @@ export class CategoriesController {
     };
   }
 
+  @Public()
   @Get("all/:id")
   async findAll(@Param('id') id: string) {
     const categories = await this.categoriesService.findAll(id);
@@ -31,6 +33,7 @@ export class CategoriesController {
     };
   }
 
+  @Public()
   @Get(':id')
   async findOne(@Param('id') id: string) {
     const category = await this.categoriesService.findOne(id);

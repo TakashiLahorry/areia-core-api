@@ -67,6 +67,12 @@ export class Product {
     @Column({ type: "boolean", default: true })
     active: boolean;
 
+    @Column({ name: "show_price_in_catalog", type: "boolean", default: true })
+    showPriceInCatalog: boolean;
+
+    @Column({ name: "validate_stock", type: "boolean", default: true })
+    validateStock: boolean;
+
     @Column({ type: "text", nullable: true })
     imageUrl: string | null;
 

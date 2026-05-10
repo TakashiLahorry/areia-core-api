@@ -1,18 +1,18 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Req } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { AuthJwtGuard } from './auth.jwt.guard';
 import { AuthDto, ChangePasswordDto, ConfirmPasswordResetDto, RequestPasswordResetDto } from './dto/auth.dto';
+import { Public } from './decorators/public.decorator';
 
 @Controller()
 export class AuthController {
     constructor(private readonly authService: AuthService) { }
 
+    @Public()
     @Post('auth')
     async authenticate(@Body() authDto: AuthDto) {
         return this.authService.authenticateUser(authDto.accessCode, authDto.password);
     }
 
-    @UseGuards(AuthJwtGuard)
     @Get('auth/me')
     authMe(@Req() req) {
         return {
@@ -21,7 +21,6 @@ export class AuthController {
         };
     }
 
-    @UseGuards(AuthJwtGuard)
     @Post('auth/change-password')
     async changePassword(@Req() req, @Body() changePasswordDto: ChangePasswordDto) {
         return this.authService.changePassword(
@@ -31,11 +30,13 @@ export class AuthController {
         );
     }
 
+    @Public()
     @Post('auth/password-reset/request')
     async requestPasswordReset(@Body() requestPasswordResetDto: RequestPasswordResetDto) {
         return this.authService.requestPasswordReset(requestPasswordResetDto.accessCode);
     }
 
+    @Public()
     @Post('auth/password-reset/confirm')
     async confirmPasswordReset(@Body() confirmPasswordResetDto: ConfirmPasswordResetDto) {
         return this.authService.confirmPasswordReset(

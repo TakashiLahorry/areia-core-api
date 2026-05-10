@@ -1,22 +1,40 @@
-import { IsBoolean, IsEmail, IsOptional, IsString } from "class-validator";
+import { UserRole } from '@/types/enums/user-role.enum';
+import type { PanelPermissions } from '@/types/interfaces/panel-permissions';
+import {
+  IsBoolean,
+  IsEmail,
+  IsEnum,
+  IsObject,
+  IsOptional,
+  IsString,
+  MinLength,
+} from 'class-validator';
 
 export class CreateUserDto {
-    @IsString()
-    name: string;
+  @IsString()
+  name: string;
 
-    @IsEmail()
-    @IsOptional()
-    email?: string;
+  @IsEmail()
+  email: string;
 
-    @IsString()
-    @IsOptional()
-    password: string;
+  @IsString()
+  @IsOptional()
+  @MinLength(6, { message: 'password must be longer than or equal to 6 characters' })
+  password?: string;
 
-    @IsBoolean()
-    @IsOptional()
-    active?: boolean;
+  @IsEnum(UserRole)
+  @IsOptional()
+  role?: UserRole;
 
-    @IsBoolean()
-    @IsOptional()
-    changedPassword?: boolean;
+  @IsObject()
+  @IsOptional()
+  panelPermissions?: PanelPermissions;
+
+  @IsBoolean()
+  @IsOptional()
+  active?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  changedPassword?: boolean;
 }

@@ -3,11 +3,13 @@ import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
 import { ManageOrderItemsDto } from './dto/manage-order-items.dto';
+import { Public } from '@/auth/decorators/public.decorator';
 
 @Controller('orders')
 export class OrdersController {
   constructor(private readonly ordersService: OrdersService) { }
 
+  @Public()
   @Post(':id')
   async create(@Param('id') id: string, @Body() createOrderDto: CreateOrderDto) {
     const order = await this.ordersService.create(id, createOrderDto);
@@ -32,9 +34,10 @@ export class OrdersController {
     };
   }
 
-  @Get(':id')
-  async findOne(@Param('id') id: string) {
-    const order = await this.ordersService.findOne(id);
+  @Public()
+  @Get('check/:code')
+  async findByCode(@Param('code') code: string) {
+    const order = await this.ordersService.findByCode(code);
 
     return {
       status: 'SUCCESS',
@@ -44,9 +47,9 @@ export class OrdersController {
     };
   }
 
-  @Get('check/:code')
-  async findByCode(@Param('code') code: string) {
-    const order = await this.ordersService.findByCode(code);
+  @Get(':id')
+  async findOne(@Param('id') id: string) {
+    const order = await this.ordersService.findOne(id);
 
     return {
       status: 'SUCCESS',

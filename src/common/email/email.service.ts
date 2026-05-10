@@ -22,6 +22,43 @@ export class EmailService {
         });
     }
 
+    async sendStoreUserInviteEmail(params: {
+        to: string;
+        name: string;
+        accessCode: string;
+        temporaryPassword: string;
+        storeName: string;
+    }) {
+        const { transporter, fromAddress } = this.createTransport();
+        const subject = `Acesso ao painel - ${params.storeName}`;
+        const html = this.buildStoreUserInviteTemplate(params);
+
+        await transporter.sendMail({
+            from: fromAddress,
+            to: params.to,
+            subject,
+            html,
+        });
+    }
+
+    buildStoreUserInviteTemplate(params: {
+        name: string;
+        accessCode: string;
+        temporaryPassword: string;
+        storeName: string;
+    }) {
+        return `
+      <div style="font-family: Arial, sans-serif; color: #222;">
+        <h2>Bem-vindo ao painel</h2>
+        <p>Ola, ${params.name}.</p>
+        <p>Voce recebeu acesso ao painel administrativo da loja <strong>${params.storeName}</strong>.</p>
+        <p><strong>Codigo de acesso:</strong> ${params.accessCode}</p>
+        <p><strong>Senha provisoria:</strong> ${params.temporaryPassword}</p>
+        <p>Por seguranca, altere sua senha apos o primeiro login.</p>
+      </div>
+    `;
+    }
+
     buildPasswordRecoveryTemplate(params: {
         name: string;
         accessCode: string;

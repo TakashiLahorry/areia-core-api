@@ -6,6 +6,8 @@ import { User } from 'src/users/entities/user.entity';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { EmailService } from '@/common/email/email.service';
+import { UserRole } from '@/types/enums/user-role.enum';
+import { sanitizePanelPermissions } from '@/types/interfaces/panel-permissions';
 
 @Injectable()
 export class AuthService {
@@ -20,6 +22,7 @@ export class AuthService {
         const user = await this.userRepository
             .createQueryBuilder('user')
             .leftJoinAndSelect('user.tenant', 'tenant')
+            .leftJoinAndSelect('user.store', 'store')
             .addSelect('user.password')
             .where('user.accessCode = :accessCode', { accessCode })
             .getOne();
@@ -32,6 +35,10 @@ export class AuthService {
             throw new NotFoundException('Password incorrect!');
         }
 
+        const role = user.role ?? UserRole.TENANT_ADMIN;
+        const storeId = user.store?.id ?? null;
+        const panelPermissions = sanitizePanelPermissions(user.panelPermissions);
+
         const payload = {
             sub: user.id,
             id: user.id,
@@ -41,6 +48,9 @@ export class AuthService {
             tenant: user.tenant.id,
             active: user.active,
             changedPassword: user.changedPassword,
+            role,
+            storeId,
+            panelPermissions,
         };
 
         return {
@@ -53,6 +63,9 @@ export class AuthService {
                 tenant: user.tenant.id,
                 active: user.active,
                 changedPassword: user.changedPassword,
+                role,
+                storeId,
+                panelPermissions,
             },
         };
     }

@@ -2,11 +2,13 @@ import { Controller, Get, Post, Body, Patch, Param, Delete, HttpStatus } from '@
 import { TenantsService } from './tenants.service';
 import { CreateTenantDto } from './dto/create-tenant.dto';
 import { UpdateTenantDto } from './dto/update-tenant.dto';
+import { Public } from '@/auth/decorators/public.decorator';
 
 @Controller('tenants')
 export class TenantsController {
   constructor(private readonly tenantsService: TenantsService) { }
 
+  @Public()
   @Post()
   async create(@Body() createTenantDto: CreateTenantDto) {
     const tenant = await this.tenantsService.create(createTenantDto);
@@ -43,6 +45,7 @@ export class TenantsController {
     };
   }
 
+  @Public()
   @Patch(':id')
   async update(@Param('id') id: string, @Body() updateTenantDto: UpdateTenantDto) {
     const tenant = await this.tenantsService.update(id, updateTenantDto);
@@ -55,6 +58,7 @@ export class TenantsController {
     };
   }
 
+  @Public()
   @Patch('document/:document')
   async updateByDocument(@Param('document') document: string, @Body() updateTenantDto: UpdateTenantDto) {
     const tenant = await this.tenantsService.updateByDocument(document, updateTenantDto);

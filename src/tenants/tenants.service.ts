@@ -10,6 +10,7 @@ import { Repository } from 'typeorm';
 
 import * as bcrypt from "bcrypt";
 import { StoreConfig } from '@/store-configs/entities/store-config.entity';
+import { UserRole } from '@/types/enums/user-role.enum';
 
 @Injectable()
 export class TenantsService {
@@ -82,6 +83,9 @@ export class TenantsService {
         active: true,
         changedPassword: false,
         email: tenant.email,
+        role: UserRole.TENANT_ADMIN,
+        store: null,
+        panelPermissions: null,
       });
 
       defaultUser.password = await bcrypt.hash(adminPassword, 10);

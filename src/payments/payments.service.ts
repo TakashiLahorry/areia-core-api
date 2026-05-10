@@ -16,6 +16,7 @@ import { CreatePaymentDto } from './dto/create-payment.dto';
 import { UpdatePaymentDto } from './dto/update-payment.dto';
 import { EntityManager, Repository } from 'typeorm';
 import { Payment } from './entities/payment.entity';
+import { productValidatesStock } from '@/util/product-stock.util';
 
 @Injectable()
 export class PaymentsService {
@@ -585,7 +586,7 @@ export class PaymentsService {
       throw new NotFoundException('Store not found');
     }
 
-    return store.tenant?.license?.features?.mercadopago ?? true;
+    return store.tenant?.license?.features?.mercadopago ?? false;
   }
 
   private async adjustStock(items: OrderItem[], action: 'decrease' | 'increase', manager: EntityManager) {
@@ -594,13 +595,16 @@ export class PaymentsService {
 
     for (const item of items) {
       if (item.variant) {
-        const variant = await variantRepo.findOne({ where: { id: item.variant.id } });
+        const variant = await variantRepo.findOne({
+          where: { id: item.variant.id },
+          relations: ['product'],
+        });
         if (!variant) {
           throw new NotFoundException(`Variant not found: ${item.variant.id}`);
         }
 
         if (action === 'decrease') {
-          if (variant.stock < item.quantity) {
+          if (productValidatesStock(variant.product) && variant.stock < item.quantity) {
             throw new ConflictException(`Insufficient variant stock: ${variant.name}`);
           }
           variant.stock -= item.quantity;
@@ -618,7 +622,7 @@ export class PaymentsService {
       }
 
       if (action === 'decrease') {
-        if (product.stock < item.quantity) {
+        if (productValidatesStock(product) && product.stock < item.quantity) {
           throw new ConflictException(`Insufficient product stock: ${product.name}`);
         }
         product.stock -= item.quantity;

@@ -2,11 +2,13 @@ import { Controller, Get, Post, Body, Patch, Param, Delete, HttpStatus } from '@
 import { CustomersService } from './customers.service';
 import { CreateCustomerDto } from './dto/create-customer.dto';
 import { UpdateCustomerDto } from './dto/update-customer.dto';
+import { Public } from '@/auth/decorators/public.decorator';
 
 @Controller('customers')
 export class CustomersController {
   constructor(private readonly customersService: CustomersService) { }
 
+  @Public()
   @Post(":id")
   async create(@Param('id') id: string, @Body() createCustomerDto: CreateCustomerDto) {
     const customer = await this.customersService.create(id, createCustomerDto);
@@ -43,6 +45,7 @@ export class CustomersController {
     };
   }
 
+  @Public()
   @Get('validate/:phone')
   async findByPhone(@Param('phone') phone: string) {
     const customer = await this.customersService.findByPhone(phone);

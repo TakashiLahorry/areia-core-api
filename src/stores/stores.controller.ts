@@ -2,6 +2,7 @@ import { Controller, Get, Post, Body, Patch, Param, Delete, HttpStatus } from '@
 import { StoresService } from './stores.service';
 import { CreateStoreDto } from './dto/create-store.dto';
 import { UpdateStoreDto } from './dto/update-store.dto';
+import { Public } from '@/auth/decorators/public.decorator';
 
 @Controller('stores')
 export class StoresController {
@@ -34,6 +35,7 @@ export class StoresController {
     };
   }
 
+  @Public()
   @Get('/slug/:slug')
   async findBySlug(@Param('slug') slug: string) {
     const store = await this.storesService.findBySlug(slug);

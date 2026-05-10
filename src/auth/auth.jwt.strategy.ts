@@ -2,7 +2,11 @@ import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { authConstants } from './auth.constants';
 import { Injectable } from '@nestjs/common';
-import { User } from 'src/users/entities/user.entity';
+import { UserRole } from '@/types/enums/user-role.enum';
+import {
+    sanitizePanelPermissions,
+    type PanelPermissions,
+} from '@/types/interfaces/panel-permissions';
 
 @Injectable()
 export class AuthJwtStrategy extends PassportStrategy(Strategy) {
@@ -23,7 +27,11 @@ export class AuthJwtStrategy extends PassportStrategy(Strategy) {
         tenant: string;
         active: boolean;
         changedPassword: boolean;
+        role?: UserRole;
+        storeId?: string | null;
+        panelPermissions?: PanelPermissions | null;
     }) {
+        const role = payload.role ?? UserRole.TENANT_ADMIN;
         return {
             id: payload.id ?? payload.sub,
             name: payload.name,
@@ -32,6 +40,9 @@ export class AuthJwtStrategy extends PassportStrategy(Strategy) {
             tenant: payload.tenant,
             active: payload.active,
             changedPassword: payload.changedPassword,
+            role,
+            storeId: payload.storeId ?? null,
+            panelPermissions: sanitizePanelPermissions(payload.panelPermissions),
         };
     }
 }

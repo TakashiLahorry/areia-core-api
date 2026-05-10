@@ -2,6 +2,7 @@ import { Controller, Get, Post, Body, Patch, Param, Delete, HttpStatus } from '@
 import { PaymentFormsService } from './payment-forms.service';
 import { CreatePaymentFormDto } from './dto/create-payment-form.dto';
 import { UpdatePaymentFormDto } from './dto/update-payment-form.dto';
+import { Public } from '@/auth/decorators/public.decorator';
 
 @Controller('payment-forms')
 export class PaymentFormsController {
@@ -19,6 +20,7 @@ export class PaymentFormsController {
     };
   }
 
+  @Public()
   @Get("all/:id")
   async findAll(@Param('id') id: string) {
     const paymentForms = await this.paymentFormsService.findAll(id);

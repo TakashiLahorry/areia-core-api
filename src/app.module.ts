@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
+import { ScheduleModule } from '@nestjs/schedule';
+import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { AppController } from './app.controller';
 import { DatabaseModule } from './database/database.module';
 import { TenantsModule } from './tenants/tenants.module';
@@ -30,6 +33,7 @@ import { RealtimeModule } from './realtime/realtime.module';
     ConfigModule.forRoot({
       isGlobal: true,
     }),
+    ScheduleModule.forRoot(),
 
     DatabaseModule,
     TenantsModule,
@@ -57,6 +61,6 @@ import { RealtimeModule } from './realtime/realtime.module';
   ],
 
   controllers: [AppController],
-  providers: [],
+  providers: [{ provide: APP_GUARD, useClass: JwtAuthGuard }],
 })
 export class AppModule { }

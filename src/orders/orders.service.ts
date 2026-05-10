@@ -15,6 +15,7 @@ import { OrderItem } from '@/order-items/entities/order-item.entity';
 import { OrderStatus } from '@/types/enums/order.enum';
 import { generateUniqueOrderCode } from '@/util/base.util';
 import { ManageOrderItemsDto } from './dto/manage-order-items.dto';
+import { assertSufficientStockForOrder, productValidatesStock } from '@/util/product-stock.util';
 
 @Injectable()
 export class OrdersService {
@@ -120,6 +121,8 @@ export class OrdersService {
           }
           unitPrice = Number(variant.price);
         }
+
+        assertSufficientStockForOrder(product, variant, item.quantity);
 
         const total = Number((unitPrice * item.quantity).toFixed(2));
         subtotal += total;
@@ -379,6 +382,8 @@ export class OrdersService {
           const unitPrice = Number((variant ? variant.price : product.price));
           const total = Number((unitPrice * quantity).toFixed(2));
 
+          assertSufficientStockForOrder(product, variant ?? undefined, quantity);
+
           const updatedItem = orderItemRepo.merge(item, {
             product,
             variant: variant ?? undefined,
@@ -403,6 +408,8 @@ export class OrdersService {
 
           const unitPrice = Number((variant ? variant.price : product.price));
           const total = Number((unitPrice * payload.quantity).toFixed(2));
+
+          assertSufficientStockForOrder(product, variant, payload.quantity);
 
           const item = orderItemRepo.create({
             order,
@@ -452,13 +459,16 @@ export class OrdersService {
 
     for (const item of items) {
       if (item.variant) {
-        const variant = await variantRepo.findOne({ where: { id: item.variant.id } });
+        const variant = await variantRepo.findOne({
+          where: { id: item.variant.id },
+          relations: ['product'],
+        });
         if (!variant) {
           throw new NotFoundException(`Variant not found: ${item.variant.id}`);
         }
 
         if (action === 'decrease') {
-          if (variant.stock < item.quantity) {
+          if (productValidatesStock(variant.product) && variant.stock < item.quantity) {
             throw new ConflictException(`Insufficient variant stock: ${variant.name}`);
           }
           variant.stock -= item.quantity;
@@ -476,7 +486,7 @@ export class OrdersService {
       }
 
       if (action === 'decrease') {
-        if (product.stock < item.quantity) {
+        if (productValidatesStock(product) && product.stock < item.quantity) {
           throw new ConflictException(`Insufficient product stock: ${product.name}`);
         }
         product.stock -= item.quantity;
