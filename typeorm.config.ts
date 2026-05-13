@@ -11,5 +11,4 @@ export const AppDataSource = new DataSource({
     database: process.env.DB_NAME,
     entities: ['src/**/*.entity{.ts,.js}'],
     migrations: ['src/migrations/*{.ts,.js}'],
-    synchronize: Boolean(process.env.DB_SYNC),
 });

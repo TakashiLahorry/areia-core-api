@@ -17,6 +17,7 @@ import { generateUniqueOrderCode } from '@/util/base.util';
 import { ManageOrderItemsDto } from './dto/manage-order-items.dto';
 import { assertSufficientStockForOrder, productValidatesStock } from '@/util/product-stock.util';
 import { applyCategoryPromoToUnitPrice } from '@/util/category-promo-price.util';
+import { orderDiscountAmountBrl } from '@/util/order-discount.util';
 
 @Injectable()
 export class OrdersService {
@@ -149,13 +150,15 @@ export class OrdersService {
       }
 
       subtotal = Number(subtotal);
-      const discount = Number((createOrderDto.discount ?? 0));
+      const discountType = createOrderDto.discountType ?? 'fixed';
+      const discountRaw = Number((createOrderDto.discount ?? 0));
+      const discountBrl = orderDiscountAmountBrl(subtotal, discountType, discountRaw);
       const deliveryFee =
         createOrderDto.channel === OrderChannel.ONLINE
           ? Number((store.deliveryFee ?? 0))
           : 0;
       const total = Number(
-        (Math.max(subtotal - discount, 0) + deliveryFee),
+        (Math.max(subtotal - discountBrl, 0) + deliveryFee),
       );
       const shouldGenerateReceivables = Boolean(paymentPlan?.generateInstallments) && Number(paymentPlan?.quantityInstallments ?? 0) > 1;
       const status = shouldGenerateReceivables
@@ -170,7 +173,8 @@ export class OrdersService {
         status,
         channel: createOrderDto.channel,
         subtotal,
-        discount,
+        discountType,
+        discount: discountRaw,
         deliveryFee,
         total,
       });
@@ -191,7 +195,7 @@ export class OrdersService {
           customer,
           paymentPlan!,
           Number(total),
-          Number(discount),
+          discountBrl,
           downPaymentAmount,
           manager,
         );
@@ -323,10 +327,18 @@ export class OrdersService {
 
       order.status = nextStatus;
       order.channel = updateOrderDto.channel ?? order.channel;
+      if (updateOrderDto.discountType !== undefined) {
+        order.discountType = updateOrderDto.discountType;
+      }
       order.discount = Number((updateOrderDto.discount ?? order.discount ?? 0));
       const fee = Number(order.deliveryFee ?? 0);
+      const discountBrl = orderDiscountAmountBrl(
+        Number(order.subtotal),
+        order.discountType,
+        Number(order.discount ?? 0),
+      );
       order.total = Number(
-        (Math.max(Number(order.subtotal) - Number(order.discount), 0) + fee)
+        (Math.max(Number(order.subtotal) - discountBrl, 0) + fee)
       );
       order.updatedAt = new Date();
 
@@ -540,8 +552,13 @@ export class OrdersService {
 
     order.subtotal = subtotal;
     const fee = Number(order.deliveryFee ?? 0);
+    const discountBrl = orderDiscountAmountBrl(
+      subtotal,
+      order.discountType,
+      Number(order.discount ?? 0),
+    );
     order.total = Number(
-      (Math.max(subtotal - Number(order.discount ?? 0), 0) + fee),
+      (Math.max(subtotal - discountBrl, 0) + fee),
     );
     order.updatedAt = new Date();
 

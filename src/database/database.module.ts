@@ -14,8 +14,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
                 username: config.getOrThrow<string>('DB_USER'),
                 password: config.getOrThrow<string>('DB_PASS'),
                 database: config.getOrThrow<string>('DB_NAME'),
-                autoLoadEntities: true,
-                synchronize: config.getOrThrow<boolean>('DB_SYNC'),
+                autoLoadEntities: true
             }),
         }),
     ],

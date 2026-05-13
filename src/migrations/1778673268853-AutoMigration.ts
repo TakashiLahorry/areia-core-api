@@ -1,0 +1,126 @@
+import { MigrationInterface, QueryRunner } from "typeorm";
+
+export class AutoMigration1778673268853 implements MigrationInterface {
+    name = 'AutoMigration1778673268853'
+
+    public async up(queryRunner: QueryRunner): Promise<void> {
+        await queryRunner.query(`CREATE TABLE "categories" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "name" character varying(150) NOT NULL, "isPromo" boolean NOT NULL DEFAULT false, "promoDiscount" double precision NOT NULL DEFAULT '0', "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "store_id" uuid, CONSTRAINT "PK_24dbc6126a28ff948da33e97d3b" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TYPE "public"."payment_forms_type_enum" AS ENUM('pix', 'credit_card', 'debit_card', 'cash', 'boleto')`);
+        await queryRunner.query(`CREATE TABLE "payment_forms" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "type" "public"."payment_forms_type_enum" NOT NULL, "name" character varying(150) NOT NULL, "showInCheckout" boolean NOT NULL DEFAULT false, "isActive" boolean NOT NULL DEFAULT true, "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "store_id" uuid, CONSTRAINT "PK_6b09c1579b6c16af9c4e0b5f943" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TABLE "product_variants" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "name" character varying(100) NOT NULL, "barCode" character varying(100), "price" numeric(10,2) NOT NULL, "stock" integer NOT NULL DEFAULT '0', "imageUrl" text, "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "productId" uuid, CONSTRAINT "PK_281e3f2c55652d6a22c0aa59fd7" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TABLE "products" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "name" character varying(150) NOT NULL, "description" text, "barCode" character varying(100), "ean" character varying(20), "supplier_tax_id" character varying(20), "supplier_product_code" character varying(100), "ncm" character varying(20), "commercial_unit" character varying(10), "normalized_name" character varying(200), "fiscal_fingerprint" character varying(64), "price" numeric(10,2) NOT NULL, "stock" integer NOT NULL DEFAULT '0', "minimumStock" integer NOT NULL DEFAULT '0', "active" boolean NOT NULL DEFAULT true, "show_price_in_catalog" boolean NOT NULL DEFAULT true, "validate_stock" boolean NOT NULL DEFAULT true, "imageUrl" text, "imagePublicId" text, "images" text, "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "store_id" uuid, "category_id" uuid, CONSTRAINT "UQ_8958742473b80dbaf05fc4b23a7" UNIQUE ("barCode"), CONSTRAINT "PK_0806c755e0aca124e67c0cf6d7d" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE UNIQUE INDEX "UQ_products_store_supplier_code" ON "products" ("store_id", "supplier_tax_id", "supplier_product_code") WHERE "supplier_tax_id" IS NOT NULL AND "supplier_product_code" IS NOT NULL`);
+        await queryRunner.query(`CREATE UNIQUE INDEX "UQ_products_store_ean" ON "products" ("store_id", "ean") WHERE "ean" IS NOT NULL`);
+        await queryRunner.query(`CREATE INDEX "IDX_products_store_fiscal_fingerprint" ON "products" ("store_id", "fiscal_fingerprint") `);
+        await queryRunner.query(`CREATE TYPE "public"."store_config_themepalette_enum" AS ENUM('light', 'sunset', 'forest', 'violet')`);
+        await queryRunner.query(`CREATE TABLE "store_config" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "pixKey" character varying(255), "preferStoreDefaultCustomer" boolean NOT NULL DEFAULT false, "onlyStoreCustomers" boolean NOT NULL DEFAULT true, "evolutionInstanceName" character varying(100), "evolutionInstanceId" character varying(150), "evolutionInstanceStatus" character varying(100), "interest" numeric(10,2) NOT NULL DEFAULT '0', "fine" numeric(10,2) NOT NULL DEFAULT '0', "themePalette" "public"."store_config_themepalette_enum" NOT NULL DEFAULT 'light', "themeColors" jsonb, "mpAccessToken" text, "mpPublicKey" text, "store_id" uuid, CONSTRAINT "REL_69365a64ce4e01756e38d087ba" UNIQUE ("store_id"), CONSTRAINT "PK_5c595867ae59a54fc907c570700" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TYPE "public"."license_licensetype_enum" AS ENUM('trial', 'default', 'business', 'premium')`);
+        await queryRunner.query(`CREATE TABLE "license" ("id" SERIAL NOT NULL, "licenseType" "public"."license_licensetype_enum" NOT NULL DEFAULT 'trial', "activationUsed" boolean NOT NULL DEFAULT false, "features" jsonb NOT NULL, "startDate" TIMESTAMP WITH TIME ZONE NOT NULL, "expirationDate" TIMESTAMP WITH TIME ZONE NOT NULL, "extraDays" integer NOT NULL DEFAULT '0', "activatedAt" TIMESTAMP WITH TIME ZONE, "active" boolean NOT NULL DEFAULT false, "tenant_id" uuid, CONSTRAINT "REL_76e556afe6925cabc4c8f73b61" UNIQUE ("tenant_id"), CONSTRAINT "PK_f168ac1ca5ba87286d03b2ef905" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TABLE "tenants" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "name" character varying(150) NOT NULL, "document" character varying(18) NOT NULL, "segment" character varying(150) NOT NULL, "email" character varying(150) NOT NULL, "phone" character varying(20), "active" boolean NOT NULL DEFAULT false, "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), CONSTRAINT "UQ_7af15a17ea82d41910b3aef3637" UNIQUE ("document"), CONSTRAINT "UQ_155c343439adc83ada6ee3f48be" UNIQUE ("email"), CONSTRAINT "PK_53be67a04681c66b87ee27c9321" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TABLE "stores" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "active" boolean NOT NULL DEFAULT false, "subdomain" character varying(100), "name" character varying(150) NOT NULL, "slug" character varying(150) NOT NULL, "whatsAppNumber" character varying(20), "instagramLink" character varying(255), "email" character varying(255), "cellphone" character varying(20), "open" boolean NOT NULL DEFAULT false, "openingHours" character varying(150), "deliveryFee" numeric(9,2) NOT NULL DEFAULT '0', "minimumOrderAmount" numeric(9,2) NOT NULL DEFAULT '0', "description" character varying(255), "logoUrl" character varying(255), "coverImageUrl" character varying(255), "zipCode" character varying(20), "address" character varying(255), "city" character varying(100), "state" character varying(2), "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "tenant_id" uuid, CONSTRAINT "UQ_f9d41ef03498f27cf2dda8e87d9" UNIQUE ("subdomain"), CONSTRAINT "UQ_790b2968701a6ff5ff383237765" UNIQUE ("slug"), CONSTRAINT "UQ_4a946bd8ef9834431ade78d639d" UNIQUE ("email"), CONSTRAINT "PK_7aa6e7d71fa7acdd7ca43d7c9cb" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TABLE "users" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "role" character varying(32) NOT NULL DEFAULT 'tenant_admin', "panelPermissions" jsonb, "name" character varying(150) NOT NULL, "accessCode" character varying(100) NOT NULL, "email" character varying(255), "password" character varying(255) NOT NULL, "active" boolean NOT NULL DEFAULT true, "changedPassword" boolean NOT NULL DEFAULT false, "passwordResetCode" character varying(255), "passwordResetExpiresAt" TIMESTAMP, "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "tenant_id" uuid, "store_id" uuid, CONSTRAINT "UQ_1698037a2e4b4f306a4cfe966af" UNIQUE ("accessCode"), CONSTRAINT "PK_a3ffb1c0c8416b9fc6f907b7433" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TABLE "payment_plans" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "name" character varying(150) NOT NULL, "type" character varying(150) NOT NULL, "requiresDownPayment" boolean NOT NULL DEFAULT false, "downPayment" numeric(10,2) DEFAULT '0', "maximumDiscount" numeric(10,2) DEFAULT '0', "minimumPurchase" numeric(10,2) DEFAULT '0', "installmentInterval" integer DEFAULT '0', "generateInstallments" boolean NOT NULL DEFAULT false, "printsPaymentBooklet" boolean NOT NULL DEFAULT false, "quantityInstallments" integer DEFAULT '0', "isDefault" boolean NOT NULL DEFAULT false, "isActive" boolean NOT NULL DEFAULT true, "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "store_id" uuid, CONSTRAINT "PK_8f05aee900e96c2e0c24df48262" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TYPE "public"."accounts_receivable_info_status_enum" AS ENUM('pending', 'paid', 'overdue')`);
+        await queryRunner.query(`CREATE TABLE "accounts_receivable_info" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "installment" integer NOT NULL, "dueDate" TIMESTAMP WITH TIME ZONE NOT NULL, "amount" numeric(10,2) NOT NULL, "penaltyFee" numeric(10,2) NOT NULL, "interestFee" numeric(10,2) NOT NULL, "totalAmount" numeric(10,2) NOT NULL, "status" "public"."accounts_receivable_info_status_enum" NOT NULL DEFAULT 'pending', "paymentDate" TIMESTAMP WITH TIME ZONE, "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "accounts_receivable_id" uuid, CONSTRAINT "PK_032a3b2fa82e25a79deffa52748" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TYPE "public"."customers_status_enum" AS ENUM('in_days', 'in_debit')`);
+        await queryRunner.query(`CREATE TABLE "customers" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "name" character varying(150) NOT NULL, "email" character varying(150), "phone" character varying(20) NOT NULL, "phoneIsWhatsapp" boolean NOT NULL DEFAULT false, "whatsapp" character varying(150), "zipCode" character varying(20), "address" character varying(255), "neighborhood" character varying(150), "city" character varying(150), "state" character varying(2), "isActive" boolean NOT NULL DEFAULT true, "status" "public"."customers_status_enum" NOT NULL DEFAULT 'in_days', "isDefault" boolean NOT NULL DEFAULT false, "isSystem" boolean NOT NULL DEFAULT false, "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "storeId" uuid, CONSTRAINT "UQ_88acd889fbe17d0e16cc4bc9174" UNIQUE ("phone"), CONSTRAINT "PK_133ec679a801fab5e070f73d3ea" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TABLE "order_items" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "quantity" integer NOT NULL, "unitPrice" numeric(10,2) NOT NULL, "total" numeric(10,2) NOT NULL, "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "order_id" uuid NOT NULL, "product_id" uuid NOT NULL, "variant_id" uuid, CONSTRAINT "PK_005269d8574e6fac0493715c308" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TYPE "public"."orders_status_enum" AS ENUM('pending', 'confirmed', 'preparing', 'delivered', 'finalized', 'cancelled')`);
+        await queryRunner.query(`CREATE TYPE "public"."orders_channel_enum" AS ENUM('online', 'pdv')`);
+        await queryRunner.query(`CREATE TYPE "public"."orders_discounttype_enum" AS ENUM('percentage', 'fixed')`);
+        await queryRunner.query(`CREATE TABLE "orders" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "code" character varying(150) NOT NULL, "status" "public"."orders_status_enum" NOT NULL DEFAULT 'pending', "channel" "public"."orders_channel_enum" NOT NULL, "subtotal" numeric(10,2) NOT NULL, "discountType" "public"."orders_discounttype_enum" NOT NULL DEFAULT 'fixed', "discount" numeric(10,2) NOT NULL DEFAULT '0', "total" numeric(10,2) NOT NULL, "delivery_fee" numeric(10,2) NOT NULL DEFAULT '0', "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "store_id" uuid, "customer_id" uuid, "payment_plan_id" uuid, CONSTRAINT "UQ_3e413c10c595c04c6c70e58a4dc" UNIQUE ("code"), CONSTRAINT "PK_710e2d4957aa5878dfe94e4ac2f" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TABLE "accounts_receivable" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "installments" integer NOT NULL DEFAULT '1', "amount" numeric(10,2) NOT NULL, "discount" numeric(10,2) NOT NULL DEFAULT '0', "downPaymentAmount" numeric(10,2) NOT NULL DEFAULT '0', "totalAmount" numeric(10,2) NOT NULL, "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "store_id" uuid, "order_id" uuid, "customer_id" uuid, "payment_plan_id" uuid, CONSTRAINT "PK_7a4fd7cf394ef2c2abfed284d9e" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TABLE "payment_infos" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "amount" numeric(10,2) NOT NULL, "paymentId" uuid, "paymentFormId" uuid, CONSTRAINT "PK_ccb7464329b1faa3eed32b3ab1b" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`CREATE TYPE "public"."payments_discounttype_enum" AS ENUM('percentage', 'fixed')`);
+        await queryRunner.query(`CREATE TABLE "payments" ("id" uuid NOT NULL DEFAULT uuid_generate_v4(), "totalPayable" numeric(10,2) NOT NULL, "discountType" "public"."payments_discounttype_enum" NOT NULL DEFAULT 'fixed', "discount" numeric(10,2) NOT NULL DEFAULT '0', "totalPaid" numeric(10,2) NOT NULL, "change" numeric(10,2) NOT NULL DEFAULT '0', "gatewayProvider" character varying(50), "gatewayPaymentId" character varying(100), "gatewayExternalReference" text, "gatewayStatus" character varying(50), "gatewayPaidAt" TIMESTAMP WITH TIME ZONE, "createdAt" TIMESTAMP NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP NOT NULL DEFAULT now(), "order_id" uuid, "accounts_receivable_id" uuid, "accounts_receivable_info_id" uuid, CONSTRAINT "REL_b2f7b823a21562eeca20e72b00" UNIQUE ("order_id"), CONSTRAINT "PK_197ab7af18c93fbb0c9b28b4a59" PRIMARY KEY ("id"))`);
+        await queryRunner.query(`ALTER TABLE "categories" ADD CONSTRAINT "FK_5848ba82e61b83e2aa416447a15" FOREIGN KEY ("store_id") REFERENCES "stores"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "payment_forms" ADD CONSTRAINT "FK_fe3e0180c79b2bcfea6209879a6" FOREIGN KEY ("store_id") REFERENCES "stores"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "product_variants" ADD CONSTRAINT "FK_f515690c571a03400a9876600b5" FOREIGN KEY ("productId") REFERENCES "products"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "products" ADD CONSTRAINT "FK_68863607048a1abd43772b314ef" FOREIGN KEY ("store_id") REFERENCES "stores"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "products" ADD CONSTRAINT "FK_9a5f6868c96e0069e699f33e124" FOREIGN KEY ("category_id") REFERENCES "categories"("id") ON DELETE NO ACTION ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "store_config" ADD CONSTRAINT "FK_69365a64ce4e01756e38d087ba0" FOREIGN KEY ("store_id") REFERENCES "stores"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "license" ADD CONSTRAINT "FK_76e556afe6925cabc4c8f73b61e" FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id") ON DELETE NO ACTION ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "stores" ADD CONSTRAINT "FK_b65b13e803690c2055e7620cafa" FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "users" ADD CONSTRAINT "FK_109638590074998bb72a2f2cf08" FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "users" ADD CONSTRAINT "FK_98a52595c9031d60f5c8d280ca4" FOREIGN KEY ("store_id") REFERENCES "stores"("id") ON DELETE SET NULL ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "payment_plans" ADD CONSTRAINT "FK_d0bf6ca879d25cf14d5f663dcb7" FOREIGN KEY ("store_id") REFERENCES "stores"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "accounts_receivable_info" ADD CONSTRAINT "FK_65c88c6574def1ded54ccc6b266" FOREIGN KEY ("accounts_receivable_id") REFERENCES "accounts_receivable"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "customers" ADD CONSTRAINT "FK_b7837678f3d750698394a80f70a" FOREIGN KEY ("storeId") REFERENCES "stores"("id") ON DELETE SET NULL ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "order_items" ADD CONSTRAINT "FK_145532db85752b29c57d2b7b1f1" FOREIGN KEY ("order_id") REFERENCES "orders"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "order_items" ADD CONSTRAINT "FK_9263386c35b6b242540f9493b00" FOREIGN KEY ("product_id") REFERENCES "products"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "order_items" ADD CONSTRAINT "FK_db2d0ea722e16e0fe8ab3bce111" FOREIGN KEY ("variant_id") REFERENCES "product_variants"("id") ON DELETE SET NULL ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "orders" ADD CONSTRAINT "FK_b7a7bb813431fc7cd73cced0001" FOREIGN KEY ("store_id") REFERENCES "stores"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "orders" ADD CONSTRAINT "FK_772d0ce0473ac2ccfa26060dbe9" FOREIGN KEY ("customer_id") REFERENCES "customers"("id") ON DELETE NO ACTION ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "orders" ADD CONSTRAINT "FK_98b5543aba647056ef37cd2c4c7" FOREIGN KEY ("payment_plan_id") REFERENCES "payment_plans"("id") ON DELETE SET NULL ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "accounts_receivable" ADD CONSTRAINT "FK_e26d42422d24e81b6175a01bd60" FOREIGN KEY ("store_id") REFERENCES "stores"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "accounts_receivable" ADD CONSTRAINT "FK_36a1b11af70b1a9487951ea85d7" FOREIGN KEY ("order_id") REFERENCES "orders"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "accounts_receivable" ADD CONSTRAINT "FK_285aa8b4c7a6a1ccb407a798263" FOREIGN KEY ("customer_id") REFERENCES "customers"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "accounts_receivable" ADD CONSTRAINT "FK_dc62dc2f7a2bd2fc50ab15d5bf0" FOREIGN KEY ("payment_plan_id") REFERENCES "payment_plans"("id") ON DELETE SET NULL ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "payment_infos" ADD CONSTRAINT "FK_e8042a4300070a9f07cb2dd096c" FOREIGN KEY ("paymentId") REFERENCES "payments"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "payment_infos" ADD CONSTRAINT "FK_88b7d9227639053e6a7c1e71969" FOREIGN KEY ("paymentFormId") REFERENCES "payment_forms"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "payments" ADD CONSTRAINT "FK_b2f7b823a21562eeca20e72b006" FOREIGN KEY ("order_id") REFERENCES "orders"("id") ON DELETE CASCADE ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "payments" ADD CONSTRAINT "FK_db6d2ecdbba9b913477cff073ec" FOREIGN KEY ("accounts_receivable_id") REFERENCES "accounts_receivable"("id") ON DELETE SET NULL ON UPDATE NO ACTION`);
+        await queryRunner.query(`ALTER TABLE "payments" ADD CONSTRAINT "FK_fdba1db27088767032cf5d23737" FOREIGN KEY ("accounts_receivable_info_id") REFERENCES "accounts_receivable_info"("id") ON DELETE SET NULL ON UPDATE NO ACTION`);
+    }
+
+    public async down(queryRunner: QueryRunner): Promise<void> {
+        await queryRunner.query(`ALTER TABLE "payments" DROP CONSTRAINT "FK_fdba1db27088767032cf5d23737"`);
+        await queryRunner.query(`ALTER TABLE "payments" DROP CONSTRAINT "FK_db6d2ecdbba9b913477cff073ec"`);
+        await queryRunner.query(`ALTER TABLE "payments" DROP CONSTRAINT "FK_b2f7b823a21562eeca20e72b006"`);
+        await queryRunner.query(`ALTER TABLE "payment_infos" DROP CONSTRAINT "FK_88b7d9227639053e6a7c1e71969"`);
+        await queryRunner.query(`ALTER TABLE "payment_infos" DROP CONSTRAINT "FK_e8042a4300070a9f07cb2dd096c"`);
+        await queryRunner.query(`ALTER TABLE "accounts_receivable" DROP CONSTRAINT "FK_dc62dc2f7a2bd2fc50ab15d5bf0"`);
+        await queryRunner.query(`ALTER TABLE "accounts_receivable" DROP CONSTRAINT "FK_285aa8b4c7a6a1ccb407a798263"`);
+        await queryRunner.query(`ALTER TABLE "accounts_receivable" DROP CONSTRAINT "FK_36a1b11af70b1a9487951ea85d7"`);
+        await queryRunner.query(`ALTER TABLE "accounts_receivable" DROP CONSTRAINT "FK_e26d42422d24e81b6175a01bd60"`);
+        await queryRunner.query(`ALTER TABLE "orders" DROP CONSTRAINT "FK_98b5543aba647056ef37cd2c4c7"`);
+        await queryRunner.query(`ALTER TABLE "orders" DROP CONSTRAINT "FK_772d0ce0473ac2ccfa26060dbe9"`);
+        await queryRunner.query(`ALTER TABLE "orders" DROP CONSTRAINT "FK_b7a7bb813431fc7cd73cced0001"`);
+        await queryRunner.query(`ALTER TABLE "order_items" DROP CONSTRAINT "FK_db2d0ea722e16e0fe8ab3bce111"`);
+        await queryRunner.query(`ALTER TABLE "order_items" DROP CONSTRAINT "FK_9263386c35b6b242540f9493b00"`);
+        await queryRunner.query(`ALTER TABLE "order_items" DROP CONSTRAINT "FK_145532db85752b29c57d2b7b1f1"`);
+        await queryRunner.query(`ALTER TABLE "customers" DROP CONSTRAINT "FK_b7837678f3d750698394a80f70a"`);
+        await queryRunner.query(`ALTER TABLE "accounts_receivable_info" DROP CONSTRAINT "FK_65c88c6574def1ded54ccc6b266"`);
+        await queryRunner.query(`ALTER TABLE "payment_plans" DROP CONSTRAINT "FK_d0bf6ca879d25cf14d5f663dcb7"`);
+        await queryRunner.query(`ALTER TABLE "users" DROP CONSTRAINT "FK_98a52595c9031d60f5c8d280ca4"`);
+        await queryRunner.query(`ALTER TABLE "users" DROP CONSTRAINT "FK_109638590074998bb72a2f2cf08"`);
+        await queryRunner.query(`ALTER TABLE "stores" DROP CONSTRAINT "FK_b65b13e803690c2055e7620cafa"`);
+        await queryRunner.query(`ALTER TABLE "license" DROP CONSTRAINT "FK_76e556afe6925cabc4c8f73b61e"`);
+        await queryRunner.query(`ALTER TABLE "store_config" DROP CONSTRAINT "FK_69365a64ce4e01756e38d087ba0"`);
+        await queryRunner.query(`ALTER TABLE "products" DROP CONSTRAINT "FK_9a5f6868c96e0069e699f33e124"`);
+        await queryRunner.query(`ALTER TABLE "products" DROP CONSTRAINT "FK_68863607048a1abd43772b314ef"`);
+        await queryRunner.query(`ALTER TABLE "product_variants" DROP CONSTRAINT "FK_f515690c571a03400a9876600b5"`);
+        await queryRunner.query(`ALTER TABLE "payment_forms" DROP CONSTRAINT "FK_fe3e0180c79b2bcfea6209879a6"`);
+        await queryRunner.query(`ALTER TABLE "categories" DROP CONSTRAINT "FK_5848ba82e61b83e2aa416447a15"`);
+        await queryRunner.query(`DROP TABLE "payments"`);
+        await queryRunner.query(`DROP TYPE "public"."payments_discounttype_enum"`);
+        await queryRunner.query(`DROP TABLE "payment_infos"`);
+        await queryRunner.query(`DROP TABLE "accounts_receivable"`);
+        await queryRunner.query(`DROP TABLE "orders"`);
+        await queryRunner.query(`DROP TYPE "public"."orders_discounttype_enum"`);
+        await queryRunner.query(`DROP TYPE "public"."orders_channel_enum"`);
+        await queryRunner.query(`DROP TYPE "public"."orders_status_enum"`);
+        await queryRunner.query(`DROP TABLE "order_items"`);
+        await queryRunner.query(`DROP TABLE "customers"`);
+        await queryRunner.query(`DROP TYPE "public"."customers_status_enum"`);
+        await queryRunner.query(`DROP TABLE "accounts_receivable_info"`);
+        await queryRunner.query(`DROP TYPE "public"."accounts_receivable_info_status_enum"`);
+        await queryRunner.query(`DROP TABLE "payment_plans"`);
+        await queryRunner.query(`DROP TABLE "users"`);
+        await queryRunner.query(`DROP TABLE "stores"`);
+        await queryRunner.query(`DROP TABLE "tenants"`);
+        await queryRunner.query(`DROP TABLE "license"`);
+        await queryRunner.query(`DROP TYPE "public"."license_licensetype_enum"`);
+        await queryRunner.query(`DROP TABLE "store_config"`);
+        await queryRunner.query(`DROP TYPE "public"."store_config_themepalette_enum"`);
+        await queryRunner.query(`DROP INDEX "public"."IDX_products_store_fiscal_fingerprint"`);
+        await queryRunner.query(`DROP INDEX "public"."UQ_products_store_ean"`);
+        await queryRunner.query(`DROP INDEX "public"."UQ_products_store_supplier_code"`);
+        await queryRunner.query(`DROP TABLE "products"`);
+        await queryRunner.query(`DROP TABLE "product_variants"`);
+        await queryRunner.query(`DROP TABLE "payment_forms"`);
+        await queryRunner.query(`DROP TYPE "public"."payment_forms_type_enum"`);
+        await queryRunner.query(`DROP TABLE "categories"`);
+    }
+
+}

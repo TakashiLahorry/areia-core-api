@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsString, Length } from 'class-validator';
+import { IsBoolean, IsNotEmpty, IsOptional, IsString, Length } from 'class-validator';
 
 export class AuthDto {
     @IsString()
@@ -6,6 +6,10 @@ export class AuthDto {
 
     @IsString()
     password: string;
+
+    @IsOptional()
+    @IsBoolean()
+    forceSession?: boolean;
 }
 
 export class ChangePasswordDto {

@@ -48,6 +48,10 @@ export class User {
   @Column({ type: 'boolean', default: false })
   changedPassword: boolean;
 
+  /** Identificador da sessão JWT atual; novo login gera outro e invalida o token anterior. */
+  @Column({ type: 'uuid', nullable: true })
+  authSessionId: string | null;
+
   @Column({ type: 'varchar', length: 255, nullable: true, select: false })
   passwordResetCode: string | null;
 

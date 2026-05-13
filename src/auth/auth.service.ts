@@ -1,10 +1,11 @@
 /* eslint-disable prettier/prettier */
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { User } from 'src/users/entities/user.entity';
 import { Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
+import { randomUUID } from 'node:crypto';
 import { EmailService } from '@/common/email/email.service';
 import { UserRole } from '@/types/enums/user-role.enum';
 import { sanitizePanelPermissions } from '@/types/interfaces/panel-permissions';
@@ -18,7 +19,7 @@ export class AuthService {
         private readonly emailService: EmailService,
     ) { }
 
-    async authenticateUser(accessCode: string, password: string) {
+    async authenticateUser(accessCode: string, password: string, forceSession = false) {
         const user = await this.userRepository
             .createQueryBuilder('user')
             .leftJoinAndSelect('user.tenant', 'tenant')
@@ -34,6 +35,14 @@ export class AuthService {
         if (!passwordMatch) {
             throw new NotFoundException('Password incorrect!');
         }
+
+        if (user.authSessionId && !forceSession) {
+            throw new ConflictException('SESSION_ACTIVE_ELSEWHERE');
+        }
+
+        const sessionId = randomUUID();
+        user.authSessionId = sessionId;
+        await this.userRepository.save(user);
 
         const role = user.role ?? UserRole.TENANT_ADMIN;
         const storeId = user.store?.id ?? null;
@@ -51,6 +60,7 @@ export class AuthService {
             role,
             storeId,
             panelPermissions,
+            sid: sessionId,
         };
 
         return {

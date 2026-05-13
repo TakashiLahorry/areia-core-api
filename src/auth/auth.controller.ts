@@ -10,7 +10,11 @@ export class AuthController {
     @Public()
     @Post('auth')
     async authenticate(@Body() authDto: AuthDto) {
-        return this.authService.authenticateUser(authDto.accessCode, authDto.password);
+        return this.authService.authenticateUser(
+            authDto.accessCode,
+            authDto.password,
+            Boolean(authDto.forceSession),
+        );
     }
 
     @Get('auth/me')

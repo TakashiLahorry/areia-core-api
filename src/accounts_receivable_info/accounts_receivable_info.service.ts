@@ -4,7 +4,8 @@ import { CreateAccountsReceivableInfoDto } from './dto/create-accounts_receivabl
 import { UpdateAccountsReceivableInfoDto } from './dto/update-accounts_receivable_info.dto';
 import { InjectRepository } from '@nestjs/typeorm';
 import { AccountsReceivableInfo } from './entities/accounts_receivable_info.entity';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
+import { Public } from '@/auth/decorators/public.decorator';
 
 @Injectable()
 export class AccountsReceivableInfoService {
@@ -41,19 +42,29 @@ export class AccountsReceivableInfoService {
     return this.accountsReceivableInfoRepository.save(accountsReceivableInfo);
   }
 
-  async findAll(id: string) {
-    const accountsReceivable = await this.accountsReceivableRepository.findOne({
-      where: { store: { id } },
+  async findAll(storeId: string) {
+    const accountsList = await this.accountsReceivableRepository.find({
+      where: { store: { id: storeId } },
+      select: ['id'],
     });
-    if (!accountsReceivable) {
-      throw new NotFoundException('Accounts receivable not found');
+    if (!accountsList.length) {
+      return [];
     }
 
-    return this.accountsReceivableInfoRepository.find({
-      where: { accounts_receivable: { id: accountsReceivable.id } },
+    const ids = accountsList.map((a) => a.id);
+    const rows = await this.accountsReceivableInfoRepository.find({
+      where: { accounts_receivable: { id: In(ids) } },
       relations: ['accounts_receivable', 'accounts_receivable.store', 'accounts_receivable.order', 'accounts_receivable.customer', 'accounts_receivable.paymentPlan'],
-      order: { installment: 'ASC' },
     });
+
+    rows.sort((a, b) => {
+      const arA = a.accounts_receivable?.id ?? '';
+      const arB = b.accounts_receivable?.id ?? '';
+      if (arA !== arB) return arA.localeCompare(arB);
+      return (a.installment ?? 0) - (b.installment ?? 0);
+    });
+
+    return rows;
   }
 
   async findOne(id: string) {

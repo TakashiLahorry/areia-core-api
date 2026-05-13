@@ -18,6 +18,8 @@ import { EntityManager, Repository } from 'typeorm';
 import { Payment } from './entities/payment.entity';
 import { productValidatesStock } from '@/util/product-stock.util';
 
+const PAYMENT_AMOUNT_EPS = 0.02;
+
 @Injectable()
 export class PaymentsService {
   constructor(
@@ -37,6 +39,19 @@ export class PaymentsService {
     private readonly storeRepository: Repository<Store>,
     private readonly mercadopagoService: MercadopagoService,
   ) { }
+
+  private assertCreatePaymentTotals(dto: CreatePaymentDto) {
+    const splits = dto.paymentInfos ?? [];
+    const sumSplits = splits.reduce((s, row) => s + Number(row.amount), 0);
+    const totalPaid = Number(dto.totalPaid);
+    if (Math.abs(sumSplits - totalPaid) > PAYMENT_AMOUNT_EPS) {
+      throw new ConflictException('totalPaid must match the sum of payment splits');
+    }
+    const totalPayable = Number(dto.totalPayable);
+    if (totalPaid + PAYMENT_AMOUNT_EPS < totalPayable) {
+      throw new ConflictException('Amount received is less than the amount due');
+    }
+  }
 
   async create(orderId: string, createPaymentDto: CreatePaymentDto) {
     const order = await this.orderRepository.findOne({
@@ -64,6 +79,8 @@ export class PaymentsService {
     if (!createPaymentDto.paymentInfos?.length) {
       throw new ConflictException('Payment must include at least one payment info');
     }
+
+    this.assertCreatePaymentTotals(createPaymentDto);
 
     const mercadopagoEnabledForStore = await this.isMercadoPagoEnabledForStore(
       order.store.id,
@@ -444,6 +461,8 @@ export class PaymentsService {
     if (!createPaymentDto.paymentInfos?.length) {
       throw new ConflictException('Payment must include at least one payment info');
     }
+
+    this.assertCreatePaymentTotals(createPaymentDto);
 
     const mercadopagoEnabledForStore = await this.isMercadoPagoEnabledForStore(
       installment.accounts_receivable.store.id,
