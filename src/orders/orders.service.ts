@@ -134,7 +134,7 @@ export class OrdersService {
 
         assertSufficientStockForOrder(product, variant, item.quantity);
 
-        const total = Number((unitPrice * item.quantity).toFixed(2));
+        const total = Number((unitPrice * item.quantity));
         subtotal += total;
 
         orderItems.push(
@@ -149,13 +149,13 @@ export class OrdersService {
       }
 
       subtotal = Number(subtotal.toFixed(2));
-      const discount = Number((createOrderDto.discount ?? 0).toFixed(2));
+      const discount = Number((createOrderDto.discount ?? 0));
       const deliveryFee =
         createOrderDto.channel === OrderChannel.ONLINE
-          ? Number((store.deliveryFee ?? 0).toFixed(2))
+          ? Number((store.deliveryFee ?? 0))
           : 0;
       const total = Number(
-        (Math.max(subtotal - discount, 0) + deliveryFee).toFixed(2),
+        (Math.max(subtotal - discount, 0) + deliveryFee),
       );
       const shouldGenerateReceivables = Boolean(paymentPlan?.generateInstallments) && Number(paymentPlan?.quantityInstallments ?? 0) > 1;
       const status = shouldGenerateReceivables
