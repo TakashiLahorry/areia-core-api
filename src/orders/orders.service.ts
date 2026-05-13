@@ -148,7 +148,7 @@ export class OrdersService {
         );
       }
 
-      subtotal = Number(subtotal.toFixed(2));
+      subtotal = Number(subtotal);
       const discount = Number((createOrderDto.discount ?? 0));
       const deliveryFee =
         createOrderDto.channel === OrderChannel.ONLINE
@@ -326,9 +326,7 @@ export class OrdersService {
       order.discount = Number((updateOrderDto.discount ?? order.discount ?? 0));
       const fee = Number(order.deliveryFee ?? 0);
       order.total = Number(
-        (Math.max(Number(order.subtotal) - Number(order.discount), 0) + fee).toFixed(
-          2,
-        ),
+        (Math.max(Number(order.subtotal) - Number(order.discount), 0) + fee)
       );
       order.updatedAt = new Date();
 
@@ -406,7 +404,7 @@ export class OrdersService {
             unitPrice,
             variant ? variant.product : product,
           );
-          const total = Number((unitPrice * quantity).toFixed(2));
+          const total = Number((unitPrice * quantity));
 
           assertSufficientStockForOrder(product, variant ?? undefined, quantity);
 
@@ -434,7 +432,7 @@ export class OrdersService {
 
           let unitPrice = Number(variant ? variant.price : product.price);
           unitPrice = applyCategoryPromoToUnitPrice(unitPrice, variant ? variant.product : product);
-          const total = Number((unitPrice * payload.quantity).toFixed(2));
+          const total = Number((unitPrice * payload.quantity));
 
           assertSufficientStockForOrder(product, variant, payload.quantity);
 
@@ -537,13 +535,13 @@ export class OrdersService {
     }
 
     const subtotal = Number(
-      order.items.reduce((acc, item) => acc + Number(item.total), 0).toFixed(2),
+      order.items.reduce((acc, item) => acc + Number(item.total), 0),
     );
 
     order.subtotal = subtotal;
     const fee = Number(order.deliveryFee ?? 0);
     order.total = Number(
-      (Math.max(subtotal - Number(order.discount ?? 0), 0) + fee).toFixed(2),
+      (Math.max(subtotal - Number(order.discount ?? 0), 0) + fee),
     );
     order.updatedAt = new Date();
 
@@ -573,7 +571,7 @@ export class OrdersService {
       };
     }
 
-    const totalAmount = Number(Math.max(amount - downPaymentAmount, 0).toFixed(2));
+    const totalAmount = Number(Math.max(amount - downPaymentAmount, 0));
     const quantity = Number(paymentPlan.quantityInstallments ?? 1);
     const interval = Number(paymentPlan.installmentInterval ?? 0);
 
@@ -591,8 +589,8 @@ export class OrdersService {
 
     const savedAccount = await accountsReceivableRepo.save(account);
 
-    const baseAmount = Number((totalAmount / quantity).toFixed(2));
-    const roundingDiff = Number((totalAmount - baseAmount * quantity).toFixed(2));
+    const baseAmount = Number((totalAmount / quantity));
+    const roundingDiff = Number((totalAmount - baseAmount * quantity));
     const now = new Date();
 
     const installments: AccountsReceivableInfo[] = [];
@@ -602,7 +600,7 @@ export class OrdersService {
       dueDate.setDate(dueDate.getDate() + daysToAdd);
 
       const installmentAmount = i === quantity
-        ? Number((baseAmount + roundingDiff).toFixed(2))
+        ? Number((baseAmount + roundingDiff))
         : baseAmount;
 
       installments.push(
