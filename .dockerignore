@@ -1,0 +1,9 @@
+node_modules
+dist
+.git
+.nixpacks
+Dockerfile
+docker-compose.yml
+*.log
+coverage
+.env
