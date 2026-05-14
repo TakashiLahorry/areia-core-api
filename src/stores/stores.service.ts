@@ -1,4 +1,9 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { CreateStoreDto } from './dto/create-store.dto';
 import { UpdateStoreDto } from './dto/update-store.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -7,6 +12,9 @@ import { Repository } from 'typeorm';
 import { Tenant } from '@/tenants/entities/tenant.entity';
 import { generateUniqueStoreSlug } from '@/util/base.util';
 import { toLicenseResponse } from '@/license/license-calendar.util';
+import { AuthUserPayload } from '@/users/users.service';
+import { isTenantAdminRole } from '@/types/interfaces/panel-permissions';
+import { UserRole } from '@/types/enums/user-role.enum';
 
 @Injectable()
 export class StoresService {
@@ -52,6 +60,31 @@ export class StoresService {
       throw new NotFoundException('Store not found');
     }
 
+    return this.attachLicenseResponse(store);
+  }
+
+  /**
+   * Garante que o usuário autenticado pode operar no contexto da loja (mesmo tenant; store_user só na própria loja).
+   */
+  async requireForAuthenticatedUser(storeId: string, user: AuthUserPayload) {
+    const store = await this.storeRepository.findOne({
+      where: { id: storeId },
+      relations: ['tenant', 'tenant.license', 'config'],
+    });
+    if (!store) {
+      throw new NotFoundException('Store not found');
+    }
+    if (store.tenant.id !== user.tenant) {
+      throw new ForbiddenException('Store not accessible');
+    }
+    if (!isTenantAdminRole(user.role)) {
+      if (user.role === UserRole.STORE_USER && user.storeId !== storeId) {
+        throw new ForbiddenException('Store not accessible');
+      }
+      if (user.role !== UserRole.STORE_USER) {
+        throw new ForbiddenException('Store not accessible');
+      }
+    }
     return this.attachLicenseResponse(store);
   }
 

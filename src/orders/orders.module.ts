@@ -10,6 +10,7 @@ import { ProductVariant } from '@/product-variants/entities/product-variant.enti
 import { OrderItem } from '@/order-items/entities/order-item.entity';
 import { AccountsReceivable } from '@/accounts_receivable/entities/accounts_receivable.entity';
 import { AccountsReceivableInfo } from '@/accounts_receivable_info/entities/accounts_receivable_info.entity';
+import { EvolutionModule } from '@/evolution/evolution.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { AccountsReceivableInfo } from '@/accounts_receivable_info/entities/acco
       AccountsReceivable,
       AccountsReceivableInfo,
     ]),
+    EvolutionModule,
   ],
   controllers: [OrdersController],
   providers: [OrdersService],

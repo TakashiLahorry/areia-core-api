@@ -1,6 +1,6 @@
 import { AccountsReceivable } from '@/accounts_receivable/entities/accounts_receivable.entity';
 import { AccountsReceivableInfo } from '@/accounts_receivable_info/entities/accounts_receivable_info.entity';
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -18,9 +18,17 @@ import { ManageOrderItemsDto } from './dto/manage-order-items.dto';
 import { assertSufficientStockForOrder, productValidatesStock } from '@/util/product-stock.util';
 import { applyCategoryPromoToUnitPrice } from '@/util/category-promo-price.util';
 import { orderDiscountAmountBrl } from '@/util/order-discount.util';
+import { EvolutionService } from '@/evolution/evolution.service';
+import {
+  buildOnlineOrderWhatsappMessage,
+  isStoreEvolutionWhatsappRelayReady,
+} from '@/util/order-online-whatsapp-message.util';
+import { digitsOnly } from '@/util/brazil-contact.util';
 
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   constructor(
     @InjectRepository(Order)
     private readonly orderRepository: Repository<Order>,
@@ -33,10 +41,12 @@ export class OrdersService {
 
     @InjectRepository(Customer)
     private readonly customerRepository: Repository<Customer>,
+
+    private readonly evolution: EvolutionService,
   ) { }
 
   async create(id: string, createOrderDto: CreateOrderDto) {
-    const store = await this.storeRepository.findOne({ where: { id }, relations: ['config'] });
+    const store = await this.storeRepository.findOne({ where: { id }, relations: ['config', 'tenant'] });
     if (!store) {
       throw new NotFoundException('Store not found');
     }
@@ -64,7 +74,7 @@ export class OrdersService {
       throw new ConflictException('Order must have at least one item');
     }
 
-    return this.orderRepository.manager.transaction(async manager => {
+    const result = await this.orderRepository.manager.transaction(async manager => {
       let customer: Customer;
 
       if (createOrderDto.customer) {
@@ -236,6 +246,57 @@ export class OrdersService {
         accountsReceivable: accountsReceivableResult,
       };
     });
+
+    if (createOrderDto.channel === OrderChannel.ONLINE) {
+      const freshStore = await this.storeRepository.findOne({
+        where: { id },
+        relations: ['config', 'tenant'],
+      });
+      if (freshStore) {
+        void this.trySendOnlineOrderWhatsapp(
+          freshStore,
+          result as Order & { items: OrderItem[]; customer: Customer },
+          createOrderDto.onlinePaymentLabel?.trim() || 'A combinar',
+        ).catch((err: unknown) => {
+          this.logger.warn(`Online order WhatsApp notify failed: ${String(err)}`);
+        });
+      }
+    }
+
+    return result;
+  }
+
+  private async trySendOnlineOrderWhatsapp(
+    store: Store,
+    order: Order & { items: OrderItem[]; customer: Customer },
+    paymentLabel: string,
+  ): Promise<void> {
+    const platformInstance = this.evolution.getSupportInstanceId();
+    if (!platformInstance) {
+      return;
+    }
+    if (
+      !isStoreEvolutionWhatsappRelayReady({
+        evolutionInstanceId: store.config?.evolutionInstanceId,
+        evolutionInstanceStatus: store.config?.evolutionInstanceStatus,
+        storeWhatsAppNumber: store.whatsAppNumber,
+      })
+    ) {
+      return;
+    }
+    const dest = digitsOnly(store.whatsAppNumber ?? '');
+    if (dest.length < 10) {
+      return;
+    }
+    const cartHidesAnyPrice = order.items.some((it) => it.product?.showPriceInCatalog === false);
+    const text = buildOnlineOrderWhatsappMessage({
+      order,
+      items: order.items,
+      customer: order.customer,
+      paymentLabel,
+      cartHidesAnyPrice,
+    });
+    await this.evolution.sendText(platformInstance, { number: dest, text });
   }
 
   async findAll(id: string) {

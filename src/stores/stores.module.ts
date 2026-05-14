@@ -14,5 +14,6 @@ import { PaymentForm } from '@/payment-forms/entities/payment-form.entity';
   ],
   controllers: [StoresController],
   providers: [StoresService],
+  exports: [StoresService],
 })
 export class StoresModule { }
