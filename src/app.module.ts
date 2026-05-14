@@ -22,6 +22,7 @@ import { PaymentsModule } from './payments/payments.module';
 import { PaymentInfosModule } from './payment-infos/payment-infos.module';
 import { DocumentsModule } from './documents/documents.module';
 import { LicenseModule } from './license/license.module';
+import { StorefrontOgModule } from './storefront-og/storefront-og.module';
 import { AccountsReceivableModule } from './accounts_receivable/accounts_receivable.module';
 import { AccountsReceivableInfoModule } from './accounts_receivable_info/accounts_receivable_info.module';
 import { PaymentPlansModule } from './payment_plans/payment_plans.module';
@@ -53,6 +54,7 @@ import { RealtimeModule } from './realtime/realtime.module';
     PaymentInfosModule,
     DocumentsModule,
     LicenseModule,
+    StorefrontOgModule,
     AccountsReceivableModule,
     AccountsReceivableInfoModule,
     PaymentPlansModule,
