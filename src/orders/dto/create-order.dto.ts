@@ -29,6 +29,11 @@ export class CreateOrderDto {
     @IsEnum(OrderFulfillment)
     fulfillment?: OrderFulfillment;
 
+    @IsOptional()
+    @IsNumber()
+    @Min(0)
+    deliveryFee?: number;
+
     @IsArray()
     @ValidateNested({ each: true })
     @Type(() => CreateOrderItemDto)

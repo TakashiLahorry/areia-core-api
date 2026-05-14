@@ -344,6 +344,12 @@ export class OrdersService {
 
       order.status = nextStatus;
       order.channel = updateOrderDto.channel ?? order.channel;
+      if (updateOrderDto.fulfillment !== undefined) {
+        order.fulfillment = updateOrderDto.fulfillment;
+      }
+      if (updateOrderDto.deliveryFee !== undefined) {
+        order.deliveryFee = Number(updateOrderDto.deliveryFee);
+      }
       if (updateOrderDto.discountType !== undefined) {
         order.discountType = updateOrderDto.discountType;
       }
