@@ -2,7 +2,7 @@ import { Customer } from "@/customers/entities/customer.entity";
 import { OrderItem } from "@/order-items/entities/order-item.entity";
 import { PaymentPlan } from "@/payment_plans/entities/payment_plan.entity";
 import { Store } from "@/stores/entities/store.entity";
-import { OrderChannel, OrderStatus } from "@/types/enums/order.enum";
+import { OrderChannel, OrderFulfillment, OrderStatus } from "@/types/enums/order.enum";
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn } from "typeorm";
 
 @Entity("orders")
@@ -30,6 +30,13 @@ export class Order {
 
     @Column({ type: "enum", enum: OrderChannel })
     channel: OrderChannel;
+
+    @Column({
+        type: "enum",
+        enum: OrderFulfillment,
+        default: OrderFulfillment.PICKUP,
+    })
+    fulfillment: OrderFulfillment;
 
     @Column({ type: "decimal", precision: 10, scale: 2 })
     subtotal: number;

@@ -1,6 +1,6 @@
 import { AccountsReceivable } from '@/accounts_receivable/entities/accounts_receivable.entity';
 import { AccountsReceivableInfo } from '@/accounts_receivable_info/entities/accounts_receivable_info.entity';
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -12,7 +12,7 @@ import { PaymentPlan } from '@/payment_plans/entities/payment_plan.entity';
 import { Product } from '@/products/entities/product.entity';
 import { ProductVariant } from '@/product-variants/entities/product-variant.entity';
 import { OrderItem } from '@/order-items/entities/order-item.entity';
-import { OrderChannel, OrderStatus } from '@/types/enums/order.enum';
+import { OrderChannel, OrderFulfillment, OrderStatus } from '@/types/enums/order.enum';
 import { generateUniqueOrderCode } from '@/util/base.util';
 import { ManageOrderItemsDto } from './dto/manage-order-items.dto';
 import { assertSufficientStockForOrder, productValidatesStock } from '@/util/product-stock.util';
@@ -36,9 +36,23 @@ export class OrdersService {
   ) { }
 
   async create(id: string, createOrderDto: CreateOrderDto) {
-    const store = await this.storeRepository.findOne({ where: { id } });
+    const store = await this.storeRepository.findOne({ where: { id }, relations: ['config'] });
     if (!store) {
       throw new NotFoundException('Store not found');
+    }
+
+    const offersDelivery = store.config?.offersDelivery === true;
+    let fulfillment = createOrderDto.fulfillment ?? OrderFulfillment.PICKUP;
+
+    if (createOrderDto.channel === OrderChannel.ONLINE) {
+      if (!offersDelivery && fulfillment === OrderFulfillment.DELIVERY) {
+        throw new BadRequestException('This store does not offer delivery');
+      }
+      if (!offersDelivery) {
+        fulfillment = OrderFulfillment.PICKUP;
+      }
+    } else {
+      fulfillment = OrderFulfillment.PICKUP;
     }
 
     // Se customer não foi fornecido, deve vir o customerPayload (pedido online)
@@ -154,7 +168,9 @@ export class OrdersService {
       const discountRaw = Number((createOrderDto.discount ?? 0));
       const discountBrl = orderDiscountAmountBrl(subtotal, discountType, discountRaw);
       const deliveryFee =
-        createOrderDto.channel === OrderChannel.ONLINE
+        createOrderDto.channel === OrderChannel.ONLINE &&
+        fulfillment === OrderFulfillment.DELIVERY &&
+        offersDelivery
           ? Number((store.deliveryFee ?? 0))
           : 0;
       const total = Number(
@@ -172,6 +188,7 @@ export class OrdersService {
         paymentPlan,
         status,
         channel: createOrderDto.channel,
+        fulfillment,
         subtotal,
         discountType,
         discount: discountRaw,

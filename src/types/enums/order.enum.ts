@@ -11,3 +11,9 @@ export enum OrderChannel {
     ONLINE = 'online',
     PDV = 'pdv'
 }
+
+/** Retirada na loja (padrão) ou entrega com frete quando a loja oferece. */
+export enum OrderFulfillment {
+    PICKUP = 'pickup',
+    DELIVERY = 'delivery',
+}

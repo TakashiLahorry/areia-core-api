@@ -1,4 +1,4 @@
-import { OrderChannel, OrderStatus } from "@/types/enums/order.enum";
+import { OrderChannel, OrderFulfillment, OrderStatus } from "@/types/enums/order.enum";
 import { CreateOrderItemDto } from "@/order-items/dto/create-order-item.dto";
 import { Type } from "class-transformer";
 import { IsArray, IsEnum, IsNumber, IsOptional, IsString, Min, ValidateNested } from "class-validator";
@@ -24,6 +24,10 @@ export class CreateOrderDto {
 
     @IsEnum(OrderChannel)
     channel: OrderChannel;
+
+    @IsOptional()
+    @IsEnum(OrderFulfillment)
+    fulfillment?: OrderFulfillment;
 
     @IsArray()
     @ValidateNested({ each: true })

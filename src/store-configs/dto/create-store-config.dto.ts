@@ -17,6 +17,14 @@ export class CreateStoreConfigDto {
     onlyStoreCustomers: boolean;
 
     @IsOptional()
+    @IsBoolean()
+    offersDelivery?: boolean;
+
+    @IsOptional()
+    @IsBoolean()
+    storefrontNewOrderSound?: boolean;
+
+    @IsOptional()
     @IsEnum(ThemePaletteName)
     themePalette: ThemePaletteName;
 
