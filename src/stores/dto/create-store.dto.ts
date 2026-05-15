@@ -23,9 +23,10 @@ export class CreateStoreDto {
     @MaxLength(150)
     name: string;
 
+    @IsOptional()
     @IsString()
     @MaxLength(150)
-    slug: string;
+    slug?: string;
 
     @IsOptional()
     @IsString()

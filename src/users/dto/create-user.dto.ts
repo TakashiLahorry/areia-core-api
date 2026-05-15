@@ -7,6 +7,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  IsUUID,
   MinLength,
 } from 'class-validator';
 
@@ -37,4 +38,9 @@ export class CreateUserDto {
   @IsBoolean()
   @IsOptional()
   changedPassword?: boolean;
+
+  /** Loja de vínculo (obrigatório para store_user quando criado por admin da conta). */
+  @IsUUID()
+  @IsOptional()
+  storeId?: string;
 }

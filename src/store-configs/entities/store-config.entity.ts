@@ -21,13 +21,17 @@ export class StoreConfig {
     @Column({ type: "boolean", default: true })
     onlyStoreCustomers: boolean;
 
-    /** Se true, o catálogo permite entrega (com frete); senão só retirada na loja. */
     @Column({ name: "offers_delivery", type: "boolean", default: false })
     offersDelivery: boolean;
 
-    /** Som no painel ao chegar pedido online (catálogo). */
     @Column({ name: "storefront_new_order_sound", type: "boolean", default: true })
     storefrontNewOrderSound: boolean;
+
+    @Column({ type: "enum", enum: ["a4", "reduced"], default: "a4" })
+    templateOrderModel: "a4" | "reduced"; // modelo de pedido
+
+    @Column({ type: "enum", enum: ["a4", "reduced"], default: "a4" })
+    templateReceiptModel: "a4" | "reduced"; // modelo de recibo de pagamento (serve para pagamentos direto e parcelas)
 
     @Column({ type: "varchar", length: 100, nullable: true })
     evolutionInstanceName: string;

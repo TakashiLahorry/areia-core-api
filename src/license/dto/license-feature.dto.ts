@@ -1,4 +1,4 @@
-import { IsBoolean, IsOptional } from "class-validator";
+import { IsBoolean, IsOptional, IsNumber, Min } from "class-validator";
 
 export class LicenseFeatureDto {
     @IsOptional()
@@ -12,4 +12,13 @@ export class LicenseFeatureDto {
     @IsOptional()
     @IsBoolean()
     mercadopago?: boolean;
+
+    @IsOptional()
+    @IsBoolean()
+    multiStore?: boolean;
+
+    @IsOptional()
+    @IsNumber()
+    @Min(1)
+    maxStores?: number;
 }

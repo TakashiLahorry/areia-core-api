@@ -25,6 +25,14 @@ export class CreateStoreConfigDto {
     storefrontNewOrderSound?: boolean;
 
     @IsOptional()
+    @IsEnum(["a4", "reduced"])
+    templateOrderModel?: "a4" | "reduced";
+
+    @IsOptional()
+    @IsEnum(["a4", "reduced"])
+    templateReceiptModel?: "a4" | "reduced";
+
+    @IsOptional()
     @IsEnum(ThemePaletteName)
     themePalette: ThemePaletteName;
 

@@ -10,7 +10,7 @@ export class StoresController {
 
   @Post(':id')
   async create(
-    @Param(':id') id: string,
+    @Param('id') id: string,
     @Body() createStoreDto: CreateStoreDto
   ) {
     const store = await this.storesService.create(id, createStoreDto);

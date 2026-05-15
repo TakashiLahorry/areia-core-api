@@ -1,6 +1,5 @@
 import { License } from './entities/license.entity';
 
-/** Data de término considerando `extraDays` somados em dias de calendário (UTC). */
 export function getEffectiveExpirationDate(license: {
   expirationDate: Date;
   extraDays?: number | null;

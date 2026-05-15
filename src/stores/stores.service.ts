@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
@@ -15,6 +16,17 @@ import { toLicenseResponse } from '@/license/license-calendar.util';
 import { AuthUserPayload } from '@/users/users.service';
 import { isTenantAdminRole } from '@/types/interfaces/panel-permissions';
 import { UserRole } from '@/types/enums/user-role.enum';
+import { License } from '@/license/entities/license.entity';
+import { StoreConfig } from '@/store-configs/entities/store-config.entity';
+import type { LicenseFeatures } from '@/types/interfaces/license';
+
+const defaultLicenseFeatures = (): LicenseFeatures => ({
+  financial: false,
+  whatsapp: false,
+  mercadopago: false,
+  multiStore: false,
+  maxStores: 1,
+});
 
 @Injectable()
 export class StoresService {
@@ -24,15 +36,52 @@ export class StoresService {
 
     @InjectRepository(Tenant)
     private readonly tenantRepository: Repository<Tenant>,
+
+    @InjectRepository(License)
+    private readonly licenseRepository: Repository<License>,
+
+    @InjectRepository(StoreConfig)
+    private readonly storeConfigRepository: Repository<StoreConfig>,
   ) { }
 
   async create(id: string, createStoreDto: CreateStoreDto) {
-    const tenant = await this.tenantRepository.findOne({ where: { id } });
+    const tenant = await this.tenantRepository.findOne({
+      where: { id },
+      relations: ['license'],
+    });
     if (!tenant) {
       throw new NotFoundException('Tenant not found');
     }
 
-    createStoreDto.slug = await generateUniqueStoreSlug(this.storeRepository, createStoreDto.name);
+    const existingCount = await this.storeRepository.count({
+      where: { tenant: { id } },
+    });
+
+    const license = tenant.license
+      ?? (await this.licenseRepository.findOne({ where: { tenant: { id } } }));
+    const features: LicenseFeatures = {
+      ...defaultLicenseFeatures(),
+      ...(license?.features ?? {}),
+    };
+    const maxStores = Math.max(1, features.maxStores ?? 1);
+
+    if (existingCount >= maxStores) {
+      throw new BadRequestException(
+        `Limite de lojas atingido (${maxStores}). Ajuste a licença para permitir mais lojas.`,
+      );
+    }
+    if (existingCount >= 1 && !features.multiStore) {
+      throw new ForbiddenException(
+        'Recurso multi-loja não está habilitado na licença desta conta.',
+      );
+    }
+
+    if (!createStoreDto.slug?.trim()) {
+      createStoreDto.slug = await generateUniqueStoreSlug(
+        this.storeRepository,
+        createStoreDto.name,
+      );
+    }
 
     const store = this.storeRepository.create({
       ...createStoreDto,
@@ -40,7 +89,15 @@ export class StoresService {
       tenant,
     });
 
-    return this.storeRepository.save(store);
+    const saved = await this.storeRepository.save(store);
+
+    await this.storeConfigRepository.save(
+      this.storeConfigRepository.create({
+        store: { id: saved.id },
+      }),
+    );
+
+    return saved;
   }
 
   async findAll(id: string) {

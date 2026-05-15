@@ -49,6 +49,25 @@ export class UsersService {
     private readonly emailService: EmailService,
   ) {}
 
+  private async resolveStoreForUserAssignment(
+    tenantId: string,
+    contextStore: Store,
+    storeId?: string,
+  ): Promise<Store> {
+    if (!storeId || storeId === contextStore.id) {
+      return contextStore;
+    }
+
+    const picked = await this.storeRepository.findOne({
+      where: { id: storeId },
+      relations: ['tenant'],
+    });
+    if (!picked?.tenant || picked.tenant.id !== tenantId) {
+      throw new BadRequestException('Loja inválida para esta conta');
+    }
+    return picked;
+  }
+
   toAuthPayload(user: User): AuthUserPayload {
     return {
       id: user.id,
@@ -173,12 +192,21 @@ export class UsersService {
     const accessCode = await generateUniqueAccessCode(this.userRepository);
     const panelPermissions = sanitizePanelPermissions(dto.panelPermissions);
 
+    const targetStore =
+      role === UserRole.TENANT_ADMIN
+        ? null
+        : await this.resolveStoreForUserAssignment(
+            store.tenant.id,
+            store,
+            isTenantAdminRole(actor.role) ? dto.storeId : store.id,
+          );
+
     const user = this.userRepository.create({
       name: dto.name.trim(),
       email,
       password: await bcrypt.hash(plainPassword, 10),
       tenant: store.tenant,
-      store: role === UserRole.TENANT_ADMIN ? null : store,
+      store: targetStore,
       role,
       panelPermissions: isTenantAdminRole(role) ? null : panelPermissions,
       active: dto.active ?? true,
@@ -251,8 +279,22 @@ export class UsersService {
         user.store = null;
         user.panelPermissions = null;
       } else {
-        user.store = store;
+        user.store = await this.resolveStoreForUserAssignment(
+          store.tenant.id,
+          store,
+          isTenantAdminRole(actor.role) ? dto.storeId : store.id,
+        );
       }
+    } else if (
+      dto.storeId != null &&
+      isTenantAdminRole(actor.role) &&
+      !isTenantAdminRole(user.role)
+    ) {
+      user.store = await this.resolveStoreForUserAssignment(
+        store.tenant.id,
+        store,
+        dto.storeId,
+      );
     }
 
     if (dto.panelPermissions !== undefined) {
