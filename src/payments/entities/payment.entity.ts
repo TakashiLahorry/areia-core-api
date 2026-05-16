@@ -2,6 +2,7 @@ import { AccountsReceivable } from "@/accounts_receivable/entities/accounts_rece
 import { AccountsReceivableInfo } from "@/accounts_receivable_info/entities/accounts_receivable_info.entity";
 import { Order } from "@/orders/entities/order.entity";
 import { PaymentInfo } from "@/payment-infos/entities/payment-info.entity";
+import { User } from "@/users/entities/user.entity";
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, OneToOne, PrimaryGeneratedColumn } from "typeorm";
 
 @Entity("payments")
@@ -20,6 +21,10 @@ export class Payment {
     @ManyToOne(() => AccountsReceivableInfo, { nullable: true, onDelete: "SET NULL" })
     @JoinColumn({ name: "accounts_receivable_info_id" })
     accountsReceivableInfo: AccountsReceivableInfo | null;
+
+    @ManyToOne(() => User, { nullable: true, onDelete: "SET NULL" })
+    @JoinColumn({ name: "received_by_id" })
+    receivedBy: User | null;
 
     @Column({ type: "decimal", precision: 10, scale: 2 })
     totalPayable: number;

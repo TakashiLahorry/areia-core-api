@@ -2,6 +2,7 @@ import { Customer } from "@/customers/entities/customer.entity";
 import { OrderItem } from "@/order-items/entities/order-item.entity";
 import { PaymentPlan } from "@/payment_plans/entities/payment_plan.entity";
 import { Store } from "@/stores/entities/store.entity";
+import { User } from "@/users/entities/user.entity";
 import { OrderChannel, OrderFulfillment, OrderStatus } from "@/types/enums/order.enum";
 import { Column, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn } from "typeorm";
 
@@ -24,6 +25,10 @@ export class Order {
     @ManyToOne(() => PaymentPlan, { nullable: true, onDelete: "SET NULL" })
     @JoinColumn({ name: "payment_plan_id" })
     paymentPlan: PaymentPlan | null;
+
+    @ManyToOne(() => User, { nullable: true, onDelete: "SET NULL" })
+    @JoinColumn({ name: "seller_id" })
+    seller: User | null;
 
     @Column({ type: "enum", enum: OrderStatus, default: OrderStatus.PENDING })
     status: OrderStatus;

@@ -12,12 +12,14 @@ import { ProductVariant } from '@/product-variants/entities/product-variant.enti
 import { AccountsReceivable } from '@/accounts_receivable/entities/accounts_receivable.entity';
 import { AccountsReceivableInfo } from '@/accounts_receivable_info/entities/accounts_receivable_info.entity';
 import { MercadopagoModule } from '@/gateways/mercadopago/mercadopago.module';
+import { User } from '@/users/entities/user.entity';
 
 @Module({
   imports: [
     MercadopagoModule,
     TypeOrmModule.forFeature([
       Payment,
+      User,
       Order,
       PaymentInfo,
       PaymentForm,

@@ -34,7 +34,6 @@ export class DocumentsController {
 
   @Get('installments/:installmentId/recebimento')
   async installmentReceiptPdf(@Param('installmentId') installmentId: string, @Res() res: Response) {
-    console.log(installmentId)
     const { buffer, filename } = await this.documentsService.getInstallmentReceiptPdf(installmentId);
 
     res.set({

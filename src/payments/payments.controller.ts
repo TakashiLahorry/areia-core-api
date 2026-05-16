@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, HttpStatus, Query, Req } from '@nestjs/common';
+import { AuthUserPayload } from '@/users/users.service';
 import { PaymentsService } from './payments.service';
 import { CreatePaymentDto } from './dto/create-payment.dto';
 import { UpdatePaymentDto } from './dto/update-payment.dto';
@@ -8,8 +9,12 @@ export class PaymentsController {
   constructor(private readonly paymentsService: PaymentsService) { }
 
   @Post(':id')
-  async create(@Param('id') id: string, @Body() createPaymentDto: CreatePaymentDto) {
-    const payment = await this.paymentsService.create(id, createPaymentDto);
+  async create(
+    @Param('id') id: string,
+    @Body() createPaymentDto: CreatePaymentDto,
+    @Req() req: { user: AuthUserPayload },
+  ) {
+    const payment = await this.paymentsService.create(id, createPaymentDto, req.user);
 
     return {
       status: 'SUCCESS',
@@ -20,8 +25,16 @@ export class PaymentsController {
   }
 
   @Post('installments/:id/receive')
-  async receiveInstallment(@Param('id') id: string, @Body() createPaymentDto: CreatePaymentDto) {
-    const payment = await this.paymentsService.receiveInstallment(id, createPaymentDto);
+  async receiveInstallment(
+    @Param('id') id: string,
+    @Body() createPaymentDto: CreatePaymentDto,
+    @Req() req: { user: AuthUserPayload },
+  ) {
+    const payment = await this.paymentsService.receiveInstallment(
+      id,
+      createPaymentDto,
+      req.user,
+    );
 
     return {
       status: 'SUCCESS',
@@ -32,8 +45,13 @@ export class PaymentsController {
   }
 
   @Get('all/:id')
-  async findAll(@Param('id') id: string) {
-    const payments = await this.paymentsService.findAll(id);
+  async findAll(
+    @Param('id') id: string,
+    @Query('receivedById') receivedById?: string,
+  ) {
+    const payments = await this.paymentsService.findAll(id, {
+      receivedById: receivedById?.trim() || undefined,
+    });
 
     return {
       status: 'SUCCESS',

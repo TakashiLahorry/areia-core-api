@@ -34,6 +34,7 @@ export interface OrderSaleView {
   /** Badge verde apenas quando conferido como entregue */
   statusIsDelivered: boolean;
   channelLabel: string;
+  sellerName?: string | null;
   customerName: string;
   customerPhone: string;
   customerEmail: string;
@@ -58,6 +59,7 @@ export interface PaymentReceiptView {
   discount: string;
   totalDue: string;
   totalPaid: string;
+  receivedByName?: string | null;
 }
 
 export interface InstallmentReceiptView {
@@ -113,6 +115,7 @@ export function buildOrderSaleView(order: Order): OrderSaleView {
       order.status === OrderStatus.DELIVERED ||
       order.status === OrderStatus.FINALIZED,
     channelLabel: channelLabel(order.channel),
+    sellerName: order.seller?.name ? escapeHtml(order.seller.name) : null,
     customerName: escapeHtml(c?.name ?? '—'),
     customerPhone: escapeHtml(c?.phone ?? '—'),
     customerEmail: escapeHtml(displayEmail),
@@ -152,6 +155,48 @@ export function buildPaymentReceiptView(payment: Payment): PaymentReceiptView {
     discount: discStr,
     totalDue: formatBRL(payment.totalPayable),
     totalPaid: formatBRL(payment.totalPaid),
+    receivedByName: payment.receivedBy?.name
+      ? escapeHtml(payment.receivedBy.name)
+      : null,
+  };
+}
+
+export function buildInstallmentPaymentReceiptView(
+  installment: AccountsReceivableInfo,
+  orderCode: string,
+  storeName: string,
+  storeLogoUrl: string | null | undefined,
+  customerName: string,
+): PaymentReceiptView {
+  const parcelLabel = `Parcela ${installment.installment}`;
+  const penalty = Number(installment.penaltyFee ?? 0);
+  const interest = Number(installment.interestFee ?? 0);
+  const total = Number(installment.totalAmount ?? 0);
+  const rows: { nameHtml: string; amount: string }[] = [
+    {
+      nameHtml: escapeHtml(parcelLabel),
+      amount: formatBRL(Number(installment.amount ?? 0)),
+    },
+  ];
+  if (penalty > 0) {
+    rows.push({ nameHtml: 'Multa', amount: formatBRL(penalty) });
+  }
+  if (interest > 0) {
+    rows.push({ nameHtml: 'Juros', amount: formatBRL(interest) });
+  }
+
+  return {
+    brandName: escapeHtml(storeName ?? 'Loja'),
+    storeLogoUrl: storeLogoUrl ?? null,
+    subtitle: 'Comprovante de recebimento de pagamento',
+    orderCode: escapeHtml(orderCode),
+    customerName: escapeHtml(customerName ?? '—'),
+    issuedAt: formatDateTime(installment.paymentDate ?? new Date()),
+    paymentRows: rows,
+    discount: `-${formatBRL(0)}`,
+    totalDue: formatBRL(total),
+    totalPaid: formatBRL(total),
+    receivedByName: null,
   };
 }
 

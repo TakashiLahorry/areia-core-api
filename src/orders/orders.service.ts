@@ -24,6 +24,10 @@ import {
   isStoreEvolutionWhatsappRelayReady,
 } from '@/util/order-online-whatsapp-message.util';
 import { digitsOnly } from '@/util/brazil-contact.util';
+import { User } from '@/users/entities/user.entity';
+import { AuthUserPayload } from '@/users/users.service';
+import { resolveSellerForOrder } from '@/users/user-store-access.util';
+import { FindOptionsWhere } from 'typeorm';
 
 @Injectable()
 export class OrdersService {
@@ -42,14 +46,28 @@ export class OrdersService {
     @InjectRepository(Customer)
     private readonly customerRepository: Repository<Customer>,
 
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+
     private readonly evolution: EvolutionService,
   ) { }
 
-  async create(id: string, createOrderDto: CreateOrderDto) {
+  async create(
+    id: string,
+    createOrderDto: CreateOrderDto,
+    actor?: AuthUserPayload | null,
+  ) {
     const store = await this.storeRepository.findOne({ where: { id }, relations: ['config', 'tenant'] });
     if (!store) {
       throw new NotFoundException('Store not found');
     }
+
+    const seller = await resolveSellerForOrder(
+      this.userRepository,
+      actor,
+      store,
+      createOrderDto.channel,
+    );
 
     const offersDelivery = store.config?.offersDelivery === true;
     let fulfillment = createOrderDto.fulfillment ?? OrderFulfillment.PICKUP;
@@ -196,6 +214,7 @@ export class OrdersService {
         store,
         customer,
         paymentPlan,
+        seller,
         status,
         channel: createOrderDto.channel,
         fulfillment,
@@ -234,7 +253,14 @@ export class OrdersService {
 
       const createdOrder = await orderRepo.findOne({
         where: { id: savedOrder.id },
-        relations: ['customer', 'paymentPlan', 'items', 'items.product', 'items.variant'],
+        relations: [
+          'customer',
+          'paymentPlan',
+          'seller',
+          'items',
+          'items.product',
+          'items.variant',
+        ],
       });
 
       if (!createdOrder) {
@@ -299,15 +325,27 @@ export class OrdersService {
     await this.evolution.sendText(platformInstance, { number: dest, text });
   }
 
-  async findAll(id: string) {
+  async findAll(id: string, filters?: { sellerId?: string }) {
     const store = await this.storeRepository.findOne({ where: { id } });
     if (!store) {
       throw new NotFoundException('Store not found');
     }
 
+    const where: FindOptionsWhere<Order> = { store: { id } };
+    if (filters?.sellerId) {
+      where.seller = { id: filters.sellerId };
+    }
+
     return this.orderRepository.find({
-      where: { store: { id } },
-      relations: ['customer', 'paymentPlan', 'items', 'items.product', 'items.variant'],
+      where,
+      relations: [
+        'customer',
+        'paymentPlan',
+        'seller',
+        'items',
+        'items.product',
+        'items.variant',
+      ],
       order: { createdAt: 'DESC' },
     });
   }
@@ -315,7 +353,15 @@ export class OrdersService {
   async findOne(id: string) {
     const order = await this.orderRepository.findOne({
       where: { id },
-      relations: ['customer', 'store', 'paymentPlan', 'items', 'items.product', 'items.variant'],
+      relations: [
+        'customer',
+        'store',
+        'paymentPlan',
+        'seller',
+        'items',
+        'items.product',
+        'items.variant',
+      ],
     });
     if (!order) {
       throw new NotFoundException('Order not found');
@@ -327,7 +373,15 @@ export class OrdersService {
   async findByCode(code: string) {
     const order = await this.orderRepository.findOne({
       where: { code },
-      relations: ['customer', 'store', 'paymentPlan', 'items', 'items.product', 'items.variant'],
+      relations: [
+        'customer',
+        'store',
+        'paymentPlan',
+        'seller',
+        'items',
+        'items.product',
+        'items.variant',
+      ],
     });
     if (!order) {
       throw new NotFoundException('Order not found');

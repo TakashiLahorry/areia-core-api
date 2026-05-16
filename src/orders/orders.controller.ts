@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, HttpStatus, Query, Req } from '@nestjs/common';
+import { AuthUserPayload } from '@/users/users.service';
 import { OrdersService } from './orders.service';
 import { CreateOrderDto } from './dto/create-order.dto';
 import { UpdateOrderDto } from './dto/update-order.dto';
@@ -11,8 +12,12 @@ export class OrdersController {
 
   @Public()
   @Post(':id')
-  async create(@Param('id') id: string, @Body() createOrderDto: CreateOrderDto) {
-    const order = await this.ordersService.create(id, createOrderDto);
+  async create(
+    @Param('id') id: string,
+    @Body() createOrderDto: CreateOrderDto,
+    @Req() req: { user?: AuthUserPayload },
+  ) {
+    const order = await this.ordersService.create(id, createOrderDto, req.user ?? null);
 
     return {
       status: 'SUCCESS',
@@ -23,8 +28,13 @@ export class OrdersController {
   }
 
   @Get('all/:id')
-  async findAll(@Param('id') id: string) {
-    const orders = await this.ordersService.findAll(id);
+  async findAll(
+    @Param('id') id: string,
+    @Query('sellerId') sellerId?: string,
+  ) {
+    const orders = await this.ordersService.findAll(id, {
+      sellerId: sellerId?.trim() || undefined,
+    });
 
     return {
       status: 'SUCCESS',

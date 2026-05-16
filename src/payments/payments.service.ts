@@ -17,7 +17,9 @@ import { UpdatePaymentDto } from './dto/update-payment.dto';
 import { EntityManager, Repository } from 'typeorm';
 import { Payment } from './entities/payment.entity';
 import { productValidatesStock } from '@/util/product-stock.util';
-
+import { User } from '@/users/entities/user.entity';
+import { AuthUserPayload } from '@/users/users.service';
+import { resolveUserForStoreAction } from '@/users/user-store-access.util';
 const PAYMENT_AMOUNT_EPS = 0.02;
 
 @Injectable()
@@ -37,6 +39,10 @@ export class PaymentsService {
 
     @InjectRepository(Store)
     private readonly storeRepository: Repository<Store>,
+
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+
     private readonly mercadopagoService: MercadopagoService,
   ) { }
 
@@ -53,14 +59,18 @@ export class PaymentsService {
     }
   }
 
-  async create(orderId: string, createPaymentDto: CreatePaymentDto) {
+  async create(
+    orderId: string,
+    createPaymentDto: CreatePaymentDto,
+    actor?: AuthUserPayload,
+  ) {
     const order = await this.orderRepository.findOne({
       where: { id: orderId },
-      relations: ['store', 'items', 'items.product', 'items.variant'],
+      relations: ['store', 'store.tenant', 'items', 'items.product', 'items.variant'],
     });
 
     if (!order) {
-      return this.createAccountsReceivablePayment(createPaymentDto, orderId);
+      return this.createAccountsReceivablePayment(createPaymentDto, orderId, actor);
     }
 
     if (order.status === OrderStatus.FINALIZED) {
@@ -86,6 +96,13 @@ export class PaymentsService {
       order.store.id,
     );
 
+    const receivedBy = await resolveUserForStoreAction(
+      this.userRepository,
+      actor,
+      order.store,
+      { required: true },
+    );
+
     const transactionResult = await this.paymentRepository.manager.transaction(async manager => {
       const paymentRepo = manager.getRepository(Payment);
       const paymentInfoRepo = manager.getRepository(PaymentInfo);
@@ -93,6 +110,7 @@ export class PaymentsService {
 
       const payment = paymentRepo.create({
         order,
+        receivedBy,
         totalPayable: createPaymentDto.totalPayable,
         discountType: createPaymentDto.discountType ?? 'fixed',
         discount: createPaymentDto.discount ?? 0,
@@ -146,6 +164,8 @@ export class PaymentsService {
         relations: [
           'order',
           'order.customer',
+          'order.seller',
+          'receivedBy',
           'accountsReceivable',
           'accountsReceivableInfo',
           'paymentInfos',
@@ -195,27 +215,35 @@ export class PaymentsService {
     };
   }
 
-  async receiveInstallment(installmentId: string, createPaymentDto: CreatePaymentDto) {
+  async receiveInstallment(
+    installmentId: string,
+    createPaymentDto: CreatePaymentDto,
+    actor?: AuthUserPayload,
+  ) {
     return this.createAccountsReceivablePayment(
       { ...createPaymentDto, accountsReceivableInfo: installmentId },
       installmentId,
+      actor,
     );
   }
 
-  async findAll(storeId: string) {
+  async findAll(storeId: string, filters?: { receivedById?: string }) {
     const store = await this.storeRepository.findOne({ where: { id: storeId } });
     if (!store) {
       throw new NotFoundException('Store not found');
     }
 
-    return this.paymentRepository.find({
-      where: [
-        { order: { store: { id: storeId } } },
-        { accountsReceivable: { store: { id: storeId } } },
-      ],
+    const receivedByFilter = filters?.receivedById
+      ? { receivedBy: { id: filters.receivedById } }
+      : {};
+
+    const orderPayments = await this.paymentRepository.find({
+      where: { order: { store: { id: storeId } }, ...receivedByFilter },
       relations: [
         'order',
         'order.customer',
+        'order.seller',
+        'receivedBy',
         'accountsReceivable',
         'accountsReceivable.order',
         'accountsReceivable.customer',
@@ -223,8 +251,32 @@ export class PaymentsService {
         'paymentInfos',
         'paymentInfos.paymentForm',
       ],
-      order: { createdAt: 'DESC' },
     });
+
+    const arPayments = await this.paymentRepository.find({
+      where: {
+        accountsReceivable: { store: { id: storeId } },
+        ...receivedByFilter,
+      },
+      relations: [
+        'order',
+        'order.customer',
+        'order.seller',
+        'receivedBy',
+        'accountsReceivable',
+        'accountsReceivable.order',
+        'accountsReceivable.customer',
+        'accountsReceivableInfo',
+        'paymentInfos',
+        'paymentInfos.paymentForm',
+      ],
+    });
+
+    const merged = [...orderPayments, ...arPayments];
+    merged.sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+    );
+    return merged;
   }
 
   async findOne(id: string) {
@@ -233,8 +285,11 @@ export class PaymentsService {
       relations: [
         'order',
         'order.customer',
+        'order.seller',
+        'receivedBy',
         'accountsReceivable',
         'accountsReceivable.customer',
+        'accountsReceivable.order',
         'accountsReceivableInfo',
         'paymentInfos',
         'paymentInfos.paymentForm',
@@ -433,7 +488,11 @@ export class PaymentsService {
     };
   }
 
-  private async createAccountsReceivablePayment(createPaymentDto: CreatePaymentDto, fallbackInstallmentId?: string) {
+  private async createAccountsReceivablePayment(
+    createPaymentDto: CreatePaymentDto,
+    fallbackInstallmentId?: string,
+    actor?: AuthUserPayload,
+  ) {
     const installmentId = createPaymentDto.accountsReceivableInfo ?? fallbackInstallmentId;
     if (!installmentId) {
       throw new NotFoundException('Order not found');
@@ -441,7 +500,7 @@ export class PaymentsService {
 
     const installment = await this.accountsReceivableInfoRepository.findOne({
       where: { id: installmentId },
-      relations: ['accounts_receivable', 'accounts_receivable.store'],
+      relations: ['accounts_receivable', 'accounts_receivable.store', 'accounts_receivable.store.tenant'],
     });
     if (!installment) {
       throw new NotFoundException('Accounts receivable installment not found');
@@ -468,6 +527,13 @@ export class PaymentsService {
       installment.accounts_receivable.store.id,
     );
 
+    const receivedBy = await resolveUserForStoreAction(
+      this.userRepository,
+      actor,
+      installment.accounts_receivable.store,
+      { required: true },
+    );
+
     const transactionResult = await this.paymentRepository.manager.transaction(async manager => {
       const paymentRepo = manager.getRepository(Payment);
       const paymentInfoRepo = manager.getRepository(PaymentInfo);
@@ -485,6 +551,7 @@ export class PaymentsService {
         order: null,
         accountsReceivable: account,
         accountsReceivableInfo: installment,
+        receivedBy,
         totalPayable: createPaymentDto.totalPayable,
         discountType: createPaymentDto.discountType ?? 'fixed',
         discount: createPaymentDto.discount ?? 0,
@@ -527,6 +594,8 @@ export class PaymentsService {
         relations: [
           'order',
           'order.customer',
+          'order.seller',
+          'receivedBy',
           'accountsReceivable',
           'accountsReceivable.customer',
           'accountsReceivableInfo',

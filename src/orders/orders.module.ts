@@ -11,12 +11,14 @@ import { OrderItem } from '@/order-items/entities/order-item.entity';
 import { AccountsReceivable } from '@/accounts_receivable/entities/accounts_receivable.entity';
 import { AccountsReceivableInfo } from '@/accounts_receivable_info/entities/accounts_receivable_info.entity';
 import { EvolutionModule } from '@/evolution/evolution.module';
+import { User } from '@/users/entities/user.entity';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([
       Order,
       Store,
+      User,
       Customer,
       Product,
       ProductVariant,
