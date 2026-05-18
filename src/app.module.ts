@@ -27,6 +27,7 @@ import { AccountsReceivableInfoModule } from './accounts_receivable_info/account
 import { PaymentPlansModule } from './payment_plans/payment_plans.module';
 import { MercadopagoModule } from './gateways/mercadopago/mercadopago.module';
 import { RealtimeModule } from './realtime/realtime.module';
+import { StoreReplicationModule } from './store-replication/store-replication.module';
 
 @Module({
   imports: [
@@ -58,6 +59,7 @@ import { RealtimeModule } from './realtime/realtime.module';
     PaymentPlansModule,
     MercadopagoModule,
     RealtimeModule,
+    StoreReplicationModule,
   ],
 
   controllers: [AppController],

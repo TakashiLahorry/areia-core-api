@@ -13,6 +13,10 @@ import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGenerat
     unique: true,
     where: `"supplier_tax_id" IS NOT NULL AND "supplier_product_code" IS NOT NULL`,
 })
+@Index("UQ_products_store_replicated_from", ["store", "replicatedFromId", "replicatedFromStoreId"], {
+    unique: true,
+    where: `"replicated_from_id" IS NOT NULL AND "replicated_from_store_id" IS NOT NULL`,
+})
 export class Product {
     @PrimaryGeneratedColumn("uuid")
     id: string;
@@ -81,6 +85,12 @@ export class Product {
 
     @Column("simple-array", { nullable: true })
     images: string[];
+
+    @Column({ name: "replicated_from_id", type: "uuid", nullable: true })
+    replicatedFromId: string | null;
+
+    @Column({ name: "replicated_from_store_id", type: "uuid", nullable: true })
+    replicatedFromStoreId: string | null;
 
     @OneToMany(() => ProductVariant, (variant) => variant.product)
     variants?: ProductVariant[];
